@@ -57,6 +57,7 @@ zsh scripts/install-launchd.sh 18 0
 ## Privacy
 
 - Runs on the Claude Code or Codex CLI you are signed in to; no API keys.
+  Settings → Engine Mode → ChatGPT Only moves every task to Codex.
 - Resumes, letters, reports and state stay on your Mac, outside Git.
 - Never applies, never sends a message, never logs in to a job site.
 

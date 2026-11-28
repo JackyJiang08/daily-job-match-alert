@@ -45,6 +45,7 @@ import { createWarning, errorSummary } from './warnings.mjs';
 import { formatLocalDateTime } from './time-format.mjs';
 import { holdsToExactWindow, resolveCompanyName } from './posting-fields.mjs';
 import { describeConnections } from './engines/index.mjs';
+import { claudeInUse } from './engines/engine-mode.mjs';
 import { describeQuota, normalizeQuotaPolicy } from './engines/quota.mjs';
 import { AUTH_EXPIRED_MESSAGE, AUTH_EXPIRED_NOTIFICATION, classifyEngineError, isAuthExpiredText } from './engines/engine-errors.mjs';
 import { PAID_CREDIT_WARNING, claudePlanOf, paidCreditModels, planAdjustedConfig } from './engines/plan-models.mjs';
@@ -1276,7 +1277,8 @@ async function runPipeline(config, clock, options = {}) {
   const authEvent = quotaEvents.find(event => event.kind === 'auth_expired') || null;
   const authTakeover = quotaEvents.find(event => event.kind === 'auth_expired' && event.action === 'fallback-engine') || null;
   const authExpired = authEvent ? { at: authEvent.at, notice: authEvent.notice || null, deferred: authDeferredCount, takenOverBy: authTakeover ? String(authTakeover.detail || '').replace(/^switched to /, '') || null : null, message: AUTH_EXPIRED_MESSAGE } : null;
-  if (authExpired) {
+  // No notification while no task names a Claude model (Engine Mode ChatGPT Only, src/engines/engine-mode.mjs).
+  if (authExpired && claudeInUse(config)) {
     try {
       await (options.notifier || notifyAuthExpired)({ runner: options.notificationRunner });
     } catch (error) {

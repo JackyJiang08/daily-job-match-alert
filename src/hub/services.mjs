@@ -6,6 +6,7 @@ import { PAID_CREDIT_WARNING, claudePlanOf, paidCreditModel, planAdjustedConfig 
 import { recentLetterStats } from '../cover-letter/recent.mjs';
 import { OPENING_STYLES, RULES_VERSIONS, letterRulesSettings, normalizeAvailability, parseMonthYear } from '../cover-letter/availability.mjs';
 import { LETTER_STAGES, effectiveStageModels, validateLetterAssignment } from '../engines/assignments.mjs';
+import { ENGINE_MODES, claudeInUse, switchEngineMode } from '../engines/engine-mode.mjs';
 import { autoLetterSettings, autoLetterSummary, lettersLockPath, readLettersStatus } from '../auto-letters.mjs';
 import { DEFAULT_CATALOG, ENGINE_PROVIDER, PROVIDER_ENGINE, canonicalModelId, defaultModelId, findModel, normalizeCatalog, providerModels, validateLadder } from '../engines/catalog.mjs';
 import path from 'node:path';
@@ -403,14 +404,17 @@ export async function installedSchedule(ctx) {
 // missed time as overdue instead of the following occurrence.
 // The hub's view of Claude's login: expired when this process saw a login failure and nothing has cleared
 // it, or when the newest run reported one and no later clear happened.
-export function claudeAuthView(ctx, latest) {
+// reviewedByFallback: the newest run met the sign-out and Codex still reviewed every posting (none deferred,
+// none left with local scores only, by options.notReviewedCount when the caller knows it).
+export function claudeAuthView(ctx, latest, { notReviewedCount = 0 } = {}) {
   const own = ctx.authState?.claude || {};
   const fromRun = latest?.meta?.authExpired || null;
   const runAt = fromRun ? String(fromRun.at || latest?.meta?.completedAt || '') : '';
   const runStillCurrent = Boolean(fromRun) && (!own.clearedAt || String(own.clearedAt) < runAt);
-  if (own.expired) return { expired: true, at: own.at, notice: own.notice, source: own.source || 'hub' };
-  if (runStillCurrent) return { expired: true, at: runAt || null, notice: fromRun.notice || null, source: 'nightly run' };
-  return { expired: false, at: null, notice: null, source: null };
+  const reviewedByFallback = Boolean(fromRun?.takenOverBy) && !Number(fromRun.deferred || 0) && !Number(notReviewedCount || 0);
+  if (own.expired) return { expired: true, at: own.at, notice: own.notice, source: own.source || 'hub', reviewedByFallback };
+  if (runStillCurrent) return { expired: true, at: runAt || null, notice: fromRun.notice || null, source: 'nightly run', reviewedByFallback };
+  return { expired: false, at: null, notice: null, source: null, reviewedByFallback: false };
 }
 
 // Applies the hub's expired flag on top of the CLI probe: "Signed out" is a distinct state from "Not
@@ -569,6 +573,8 @@ export async function sidebarSummary(ctx, config) {
     waitingOnQuota: waitingOnQuota(ctx, latest),
     claudeAuth,
     plans,
+    // False while no task names a Claude model: the Login line reads "Claude · Not Used".
+    claudeInUse: claudeInUse(config),
     // Two lines for the sidebar: "Claude Max → Pro Oct 26" and "ChatGPT Plus".
     planLines: await sidebarPlanLines(ctx, config, now, timeZone),
     // Up to three lines: Review, Prescreen, CoverLetter and the model each would use now.
@@ -576,11 +582,14 @@ export async function sidebarSummary(ctx, config) {
   };
 }
 
+// A signed-out CLI reports no plan: the plan the last run recorded (state.observedPlans) stands in, so both
+// lines stay.
 async function sidebarPlanLines(ctx, config, now, timeZone) {
   const plans = await currentPlans(ctx, config);
+  const observed = (await readStateView(ctx).catch(() => ({}))).observedPlans || {};
   return {
-    claude: planView('claude', { detected: plans.claude, config, now, timeZone }),
-    chatgpt: planView('chatgpt', { detected: plans.codex, config, now, timeZone }),
+    claude: planView('claude', { detected: plans.claude || observed.claude?.type || null, config, now, timeZone }),
+    chatgpt: planView('chatgpt', { detected: plans.codex || observed.codex?.type || null, config, now, timeZone }),
   };
 }
 
@@ -664,7 +673,8 @@ async function statusViewFrom(ctx, config, { now, entries, latest }) {
     autoLetters: { ...(await autoLettersView(ctx)), settings: autoLetterSettings(config) },
     letterVariety: await letterVarietyView(ctx, config),
     quota: { ...quotaView(ctx, config, latest, state), notices: (await readQuotaNotices(quotaNoticesPath(ctx.root), ctx.io).catch(() => [])).slice(-5).reverse(), plans, modelAvailability: await modelAvailabilityView(ctx, plans.claude || state.observedPlans?.claude?.type || null), usage: usageWindow(await readUsage(usagePath(ctx.root), ctx.io).catch(() => ({ entries: [] })), { now: ctx.now(), timeZone: config.timeZone, days: 7 }) },
-    claudeAuth: claudeAuthView(ctx, latest),
+    claudeAuth: claudeAuthView(ctx, latest, { notReviewedCount: entries[0]?.notReviewedCount || 0 }),
+    claudeInUse: claudeInUse(config),
     planChange: await planChangeView(ctx, config, latest, plans),
     autoCatchUp: {
       enabled: autoCatchUpEnabled(config),
@@ -1210,6 +1220,18 @@ export async function saveAssignments(ctx, form) {
     return true;
   }, { fs: ctx.io, pidAlive: ctx.pidAlive });
   return values;
+}
+
+// Settings → Engine Mode (src/engines/engine-mode.mjs): written like Save Assignments, under the run lock.
+export async function saveEngineMode(ctx, form) {
+  const mode = String(form.mode || '');
+  if (!ENGINE_MODES.includes(mode)) throw new HubInputError('Engine Mode must be ChatGPT Only or Custom');
+  let outcome = { changed: false, mode };
+  await updateConfigFile(ctx.configPath, config => {
+    outcome = switchEngineMode(config, mode, ctx.now());
+    return outcome.changed;
+  }, { fs: ctx.io, pidAlive: ctx.pidAlive });
+  return outcome;
 }
 
 // ---- automatic cover letters (src/auto-letters.mjs)

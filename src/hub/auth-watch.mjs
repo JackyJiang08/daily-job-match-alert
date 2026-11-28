@@ -4,7 +4,8 @@
 // Connections card say "Claude signed out", and posts the macOS notification "Claude is signed out. Run claude
 // auth login --claudeai" at most once per local day (private/hub/auth-watch.json keeps the day). Signed in
 // again clears what the watch itself marked; a failure a run or a letter call reported stays until Refresh or
-// the next run that works.
+// the next run that works. While no task names a Claude model (options.claudeInUse() false) the check still runs
+// and records the state, but sends no notification (the sidebar and Status show nothing for it either).
 import path from 'node:path';
 import { AUTH_EXPIRED_NOTIFICATION } from '../engines/engine-errors.mjs';
 import { writeJsonAtomic } from '../json-file.mjs';
@@ -28,13 +29,15 @@ async function readLog(io, file) {
 }
 
 // options: io, hubDirectory, now(), probe() → the Claude connection ({ installed, connected, signedOut, reason }),
-// authState (ctx.authState), notify(text), timeZone() → the configured zone, intervalMs.
+// authState (ctx.authState), notify(text), timeZone() → the configured zone, intervalMs, claudeInUse() → false
+// while every task runs on Codex (default true).
 export function createAuthWatch(options) {
   const { io, hubDirectory, probe, authState } = options;
   const now = options.now || (() => new Date());
   const notify = options.notify || (async () => false);
   const timeZone = options.timeZone || (() => 'America/Chicago');
   const intervalMs = Number(options.intervalMs || AUTH_CHECK_INTERVAL_MS);
+  const claudeInUse = options.claudeInUse || (async () => true);
   const logFile = authWatchLogPath(hubDirectory);
   let timer = null;
   let checking = null;
@@ -47,6 +50,7 @@ export function createAuthWatch(options) {
     if (claude.signedOut) {
       // The first time it is seen keeps its time; later checks do not move it.
       if (!authState.claude?.expired) authState.expire(claude.reason || 'Claude is signed out', AUTH_WATCH_SOURCE);
+      if (!(await claudeInUse())) return { at, outcome: 'signed-out', notified: false, claudeInUse: false };
       const day = localDate(at, await timeZone());
       const log = await readLog(io, logFile);
       if (log.notifiedOn === day) return { at, outcome: 'signed-out', notified: false };

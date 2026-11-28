@@ -10,6 +10,9 @@ import { classifyQuotaError, describeQuota, modelNamed, normalizeQuotaPolicy, pl
 export const CLAUDE_SIGNED_OUT = 'Claude signed out';
 export const AUTH_EXPIRED_MESSAGE = 'Claude is signed out. Run `claude auth login --claudeai` in Terminal, then try again.';
 export const AUTH_EXPIRED_NOTIFICATION = 'Claude is signed out. Run claude auth login --claudeai';
+// The yellow report and Status line for a signed-out run that Codex reviewed in full (nothing deferred, nothing
+// left with local scores only).
+export const REVIEWED_WITH_CHATGPT = 'Reviewed with ChatGPT because Claude is signed out. Run `claude auth login --claudeai` to switch back.';
 
 // The CLI writes its JSON envelope to stdout even on a failed exit, and run() folds that into the error
 // message ("claude exited 1: {…}"). Returns { notice, envelope } when a result envelope is present.

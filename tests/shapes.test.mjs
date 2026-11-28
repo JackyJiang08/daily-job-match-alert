@@ -47,7 +47,8 @@ test('every border radius names a token: no length in a border-radius outside th
 });
 
 // The wrappers the restyle added: each holds the corners and clips, while the element inside it scrolls.
-const WRAPPERS = ['jd-frame', 'log-frame', 'table-wrap', 'cal-body', 'text-frame'];
+// clock and rel-part (2026-11-27) split the sidebar's Next Run line so the relative part can fold into the title.
+const WRAPPERS = ['jd-frame', 'log-frame', 'table-wrap', 'cal-body', 'text-frame', 'clock', 'rel-part'];
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
 // A page reduced to what it says and does: the stylesheets and the asset hashes left out, class and style
@@ -87,14 +88,41 @@ export function contentOf(html) {
   }
   // The Status page's table of the hub's own page timings records wall-clock times: its rows are left out.
   // The backup folder differs by platform (Application Support on macOS); the snapshots were taken on macOS.
-  return out.join('').replace(/title="ROOT\/[^"]*\/backups"/g, 'title="ROOT/BACKUPS"').replace(/(<table id="hub-timings">)[\s\S]*?<\/table>/, '$1</table>').replace(/\d+(?:\.\d+)? ms\b/g, 'N ms');
+  // The sidebar (2026-11-27): Next Run's hover title, and the Login line "Claude · Not Used" the local-only
+  // fixtures now show, are left out, and so is the Engine Mode switch at the top of Subscriptions & Models.
+  return out.join('').replace(/<form method="post" action="\/settings\/engine-mode"[\s\S]*?<\/form>/g, '').replace(/(<span id="next-run" data-at="[^"]*" data-overdue-suffix="[^"]*") title="[^"]*"/g, '$1').replace(/<b>Login<\/b><span data-auth="not-used">Claude · Not Used<\/span>/g, '').replace(/title="ROOT\/[^"]*\/backups"/g, 'title="ROOT/BACKUPS"').replace(/(<table id="hub-timings">)[\s\S]*?<\/table>/, '$1</table>').replace(/\d+(?:\.\d+)? ms\b/g, 'N ms');
 }
 
 // The one script change: the letter editor puts a new paragraph's text area in its frame. With that change
 // undone, the page script is byte for byte the one the snapshot was taken with (its content hash matches).
+const HUB_NEXT_RUN_FIT = `    var clock = next.querySelector('.clock');
+    // One line: when "Nov 28, 6:00 PM · in 19h 48m" does not fit the column, the relative part moves into
+    // the hover title (which always holds the whole line).
+    function fit() {
+      next.classList.remove('compact');
+      if (next.scrollWidth > next.clientWidth + 1) next.classList.add('compact');
+    }
+    function tick() {
+      var text = relative();
+      rel.textContent = text === 'overdue' ? text + suffix : text;
+      rel.classList.toggle('overdue', text === 'overdue');
+      next.title = (clock ? clock.textContent + ' · ' : '') + rel.textContent;
+      fit();
+    }
+    tick();
+    setInterval(tick, 60000);
+    window.addEventListener('resize', fit);`;
+const HUB_NEXT_RUN_ORIGINAL = `    function tick() { var text = relative(); rel.textContent = text === 'overdue' ? text + suffix : text; rel.classList.toggle('overdue', text === 'overdue'); }
+    tick();
+    setInterval(tick, 60000);`;
 const SCRIPT_CHANGES = [[
   "var frame = document.createElement('div'); frame.className = 'text-frame'; frame.appendChild(area);\n      row.appendChild(num); row.appendChild(frame); box.appendChild(row);",
   'row.appendChild(num); row.appendChild(area); box.appendChild(row);',
+], [
+  // The sidebar's Next Run line stays on one line (2026-11-27): the countdown also writes the hover title and
+  // folds the relative part into it when the line does not fit.
+  HUB_NEXT_RUN_FIT,
+  HUB_NEXT_RUN_ORIGINAL,
 ]];
 
 function assertSameScript(name, before, after) {

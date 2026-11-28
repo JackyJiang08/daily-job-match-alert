@@ -49,7 +49,11 @@ listens on this Mac only and makes no requests of its own.
   or Track that date does not have stays selected and the list says nothing matches). The Desktop
   HTML holds one day and shows only "November 14, 2026 · 42 Jobs", with no ‹ › or picker; both use
   that text as the browser tab title. The hub's left navigation stays put beside it (one screen
-  tall, from 761px up), with Last Run, Next Run, Plan, and Models in its bottom corner: one line
+  tall, from 761px up), with Last Run, Next Run, Login, Plan, and Models in its bottom corner. Next
+  Run stays on one line; when "Nov 28, 6:00 PM · in 19h 48m" does not fit, the countdown moves into
+  the hover title. Login reads "Claude signed out" in red, or "Claude · Not Used" in grey while no
+  task names a Claude model. Plan always lists both subscriptions ("Claude Pro", "ChatGPT Plus"),
+  the plan last recorded standing in while Claude is signed out. Models has one line
   each for Review, Prescreen, and CoverLetter naming the model that task would use now (the Settings
   → Subscriptions & Models assignment, or the fallback in effect when a weekly limit, a missing
   plan, a signed-out Claude, or a disconnected Codex rules the assigned one out; hover for why). The

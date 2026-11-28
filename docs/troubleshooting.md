@@ -17,7 +17,8 @@ or no signed-in CLI).
   `config.json`, or run `npm run setup -- --force-new --config new.json` to write a second config at
   a new path.
 -  **Claude is signed out**: Run `claude auth login --claudeai` in Terminal. The hub shows a banner
-  and keeps postings for the next run.
+  and keeps postings for the next run; it is yellow when Codex reviewed them all. To run on ChatGPT
+  alone for a while, choose Settings → Engine Mode → ChatGPT Only, and Custom to switch back.
 -  **Codex is not connected**: Run `codex login` and choose the ChatGPT option. Codex is optional
   when Claude is signed in.
 -  **A resume shows no text**: Install poppler (`brew install poppler`) and run `npm run

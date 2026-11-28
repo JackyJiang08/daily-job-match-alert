@@ -970,6 +970,39 @@ disabled; do not expand them unless a task says so.
   ("out of usage credits", ambiguousWeeklyLimit → Opus); 10-31..11-12 Fable skipped (limit held); 11-13, 11-14, 11-15
   Fable answered 32 review calls after the Friday weekly reset released the hold (≈115k output tokens).
 
+## Engine Mode and an unused Claude (2026-11-27, src/engines/engine-mode.mjs)
+- Settings → Subscriptions & Models top: form#engine-mode (POST /settings/engine-mode, mode chatgpt-only|custom;
+  saveEngineMode → updateConfigFile under the run lock, like Save Assignments). applyChatGptOnly: semanticMatching
+  engine codex, models.codex = defaultModelId('codex') (gpt-5.6-sol), reasoningEffort medium; letterDraft /
+  letterEditor / prescreen on codex keeping model+effort when already codex (else the stage's codex default), every
+  fallback filtered to openai. snapshotAssignments → models.savedAssignments { savedAt, semanticMatching (only the
+  present keys of engine/model/models/reasoningEffort), assignments (present stages), hadAssignments, hadModels };
+  restoreAssignments puts them back (existing keys keep their position; a round trip is JSON-identical, tested).
+  quotaPolicy is never touched. The mode is DERIVED, never stored: engineModeOf = chatgpt-only iff a copy exists and
+  the stage chains equal applyChatGptOnly(restore(copy)); any Task Assignments edit reads Custom, copy kept. Clicking
+  ChatGPT Only again with a copy and no Claude in use keeps the old copy; Custom restores and deletes it (no copy →
+  nothing). Segments are button[name=mode] .segment(.active) in .segmented.
+- claudeInUse(config): any STAGES chain (stageChain of stageAssignments) has a claude step, switched-off stages
+  (editor pass, prescreen) included; local_only has none. False → auth-watch still probes and records authState but never notifies (options.claudeInUse,
+  wired in server.mjs); Status hides data-banner="auth-expired" (and the plan banner's login hint); sidebar Login line
+  is span.muted[data-auth=not-used] "Claude · Not Used" (shown whenever false, local-only test hubs included:
+  page-content addedWordsSidebar and shapes contentOf allow it); index.mjs skips notifyAuthExpired. A codex Scoring
+  stage never runs claude verifyAuth, so the nightly run starts no Claude CLI (e2e test with stand-in CLIs).
+- Fable on Pro in Settings: the Claude Models row status becomes state paid_credits "Paid Credits on Pro"
+  (STATUS_TONES warn; folding unchanged); view.paidModels/paidLabel add " (Paid Credits on Pro)" to every Model and
+  "+ Add" option. Max unchanged.
+- Signed out but fully reviewed: reviewedByFallback(auth, notReviewedCount) = takenOverBy && !deferred && none not
+  reviewed → report view.authNotice = REVIEWED_WITH_CHATGPT (engine-errors.mjs) in div.banner[data-banner=auth]
+  [data-tone=warn] (yellow, no inline red) instead of authBanner; Status claudeAuthView(ctx, latest,
+  { notReviewedCount: index entry }) .reviewedByFallback → div.flash.warn[data-banner=auth-expired] with the same
+  words (<code> for the command). Red stays otherwise. The quota banner (already yellow) is unchanged.
+- Sidebar: Plan shows both lines even when signed out (planView detected = probe plan || state.observedPlans
+  .<claude|codex>.type); Next Run is span#next-run.one-line[title="<clock> · <rel>"] > span.clock + span.rel-part
+  (" · " + span.rel); HUB_SCRIPT fit() adds .compact (hides .rel-part) when scrollWidth > clientWidth, on tick and
+  resize. tests/shapes.test.mjs SCRIPT_CHANGES undoes that script change; letter-page dates a record without
+  createdAt by ctx.now() (letterViewOf now option), so the shapes letter-page snapshot reads October 17, 2026.
+- Tests: tests/engine-mode.test.mjs.
+
 ## Letter page (2026-11-15, src/hub/letter-page.mjs)
 - GET /letters/<date>/<folder> is a standalone document (no hub layout, nav, notes list, engine/version lines, links,
   or form fields): letterDocument → div.top (button#copy-letter "Copy" + button#regenerate-letter "Regenerate", p.error)

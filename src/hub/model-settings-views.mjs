@@ -4,6 +4,7 @@ import { formatLocalDateTime, formatLocalShort } from '../time-format.mjs';
 import { formatTokens } from '../engines/usage.mjs';
 import { htmlEscape } from '../utils.mjs';
 import { STATUS_TONES } from './model-settings.mjs';
+import { ENGINE_MODES, ENGINE_MODE_LABELS } from '../engines/engine-mode.mjs';
 
 export const SETTINGS_TABS = [
   { id: 'models', label: 'Subscriptions & Models' },
@@ -94,9 +95,14 @@ function modelsTable(card, options) {
   return `<article class="card model-card" data-provider="${card.provider}"><h3>${htmlEscape(card.name)} Models</h3><div class="table-scroll"><table class="plain models-table">${MODEL_HEAD}${shown.map(model => modelRow(model, options)).join('')}</table></div>${more}</article>`;
 }
 
+// " (Paid Credits on Pro)" after a model the Claude plan bills to paid usage credits (Fable on Pro).
+function paidSuffix(view, id) {
+  return view?.paidModels?.has(id) && view.paidLabel ? ` (${htmlEscape(view.paidLabel)})` : '';
+}
+
 // One select with every registry model, grouped by provider; the script keeps it to the chosen engine.
-function modelOptions(catalog, selected) {
-  const group = (provider, label) => `<optgroup label="${label}" data-provider="${provider}">${catalog.filter(entry => entry.provider === provider).map(entry => `<option value="${htmlEscape(entry.id)}" data-provider="${provider}" data-efforts="${htmlEscape((entry.efforts || []).join(' '))}"${entry.id === selected ? ' selected' : ''}>${htmlEscape(entry.id)}${entry.alias ? ` (${htmlEscape(entry.alias)})` : ''}</option>`).join('')}</optgroup>`;
+function modelOptions(catalog, selected, view = null) {
+  const group = (provider, label) => `<optgroup label="${label}" data-provider="${provider}">${catalog.filter(entry => entry.provider === provider).map(entry => `<option value="${htmlEscape(entry.id)}" data-provider="${provider}" data-efforts="${htmlEscape((entry.efforts || []).join(' '))}"${entry.id === selected ? ' selected' : ''}>${htmlEscape(entry.id)}${entry.alias ? ` (${htmlEscape(entry.alias)})` : ''}${paidSuffix(view, entry.id)}</option>`).join('')}</optgroup>`;
   return group('anthropic', 'Claude') + group('openai', 'ChatGPT');
 }
 
@@ -105,9 +111,9 @@ function effortOptions(catalog, model, selected) {
   return [`<option value=""${selected ? '' : ' selected'}>CLI default</option>`, ...efforts.map(effort => `<option value="${htmlEscape(effort)}"${effort === selected ? ' selected' : ''}>${htmlEscape(effort)}</option>`)].join('');
 }
 
-function chainTags(row, catalog, editable) {
+function chainTags(row, catalog, editable, view = null) {
   const tags = row.chain.slice(1).map(step => `<li class="tag${step.blocked ? ' off' : ''}" data-id="${htmlEscape(step.model)}"><span class="mono">${htmlEscape(step.model)}</span>${step.blocked ? ` <span class="why">· ${htmlEscape(step.reason)}</span>` : ''}${editable ? `<input type="hidden" name="fallback_${row.stage}" value="${htmlEscape(step.model)}"><button type="button" class="tag-x" aria-label="Remove ${htmlEscape(step.model)}">×</button>` : ''}</li>`).join('');
-  const add = editable ? `<select class="chain-add control-input" aria-label="Add a fallback model to ${htmlEscape(row.label)}"><option value="">+ Add</option>${catalog.map(entry => `<option value="${htmlEscape(entry.id)}">${htmlEscape(entry.id)}</option>`).join('')}</select>` : '';
+  const add = editable ? `<select class="chain-add control-input" aria-label="Add a fallback model to ${htmlEscape(row.label)}"><option value="">+ Add</option>${catalog.map(entry => `<option value="${htmlEscape(entry.id)}">${htmlEscape(entry.id)}${paidSuffix(view, entry.id)}</option>`).join('')}</select>` : '';
   const head = row.chain[0] ? `<span class="tag head${row.chain[0].blocked ? ' off' : ''}"><span class="mono">${htmlEscape(row.chain[0].model)}</span>${row.chain[0].blocked ? ` <span class="why">· ${htmlEscape(row.chain[0].reason)}</span>` : ''}</span><span class="arrow" aria-hidden="true">→</span>` : '';
   return `<div class="chain-edit" data-stage="${row.stage}">${head}<ol class="chain-tags">${tags}</ol>${add}</div>`;
 }
@@ -124,15 +130,15 @@ export function assignmentsForm(view, settings) {
   const { catalog } = view;
   const rows = view.stages.map(row => {
     const editable = ['scoring', 'letterDraft', 'letterEditor'].includes(row.stage);
-    if (row.linked) return `<tr data-stage="supplemental"><th scope="row">${htmlEscape(row.label)}</th><td colspan="3"><span class="muted">Follows Scoring (${htmlEscape(row.engine)} · <span class="mono">${htmlEscape(row.model || '—')}</span>)</span></td><td>${chainTags(row, catalog, false)}</td></tr>`;
+    if (row.linked) return `<tr data-stage="supplemental"><th scope="row">${htmlEscape(row.label)}</th><td colspan="3"><span class="muted">Follows Scoring (${htmlEscape(row.engine)} · <span class="mono">${htmlEscape(row.model || '—')}</span>)</span></td><td>${chainTags(row, catalog, false, view)}</td></tr>`;
     const editorSwitch = row.stage === 'letterEditor' ? `<label class="check small"><input type="checkbox" name="editorReview"${settings.editorReview ? ' checked' : ''}> Run the Editor Pass</label>` : '';
     if (row.engine === null) {
       return `<tr data-stage="${row.stage}"><th scope="row">${htmlEscape(row.label)}${editorSwitch ? `<br>${editorSwitch}` : ''}</th><td colspan="3"><span class="muted">${row.stage === 'prescreen' ? 'No prescreen (Scoring is local only)' : 'Placeholder engine (Scoring is local only)'}</span> ${engineSelect({ ...row, engine: 'local_only' })}<input type="hidden" name="${row.stage}_placeholder" value="1"></td><td><span class="muted">—</span></td></tr>`;
     }
-    const model = `<select name="${row.stage}_model" class="control-input model-select" aria-label="${htmlEscape(row.label)} model">${modelOptions(catalog, row.model)}</select>`;
+    const model = `<select name="${row.stage}_model" class="control-input model-select" aria-label="${htmlEscape(row.label)} model">${modelOptions(catalog, row.model, view)}</select>`;
     const effort = `<select name="${row.stage}_effort" class="control-input effort-select" aria-label="${htmlEscape(row.label)} effort"${row.engine === 'codex' ? '' : ' disabled'}>${effortOptions(catalog, row.model, row.effort)}</select>`;
     const editor = editorSwitch;
-    const chain = row.stage === 'prescreen' ? `<span class="muted">None: on failure the local order is kept${row.off ? ' · prescreen off (<a href="/settings?tab=pipeline#prescreen">Pipeline</a>)' : ''}</span>` : editable ? chainTags(row, catalog, true) : '';
+    const chain = row.stage === 'prescreen' ? `<span class="muted">None: on failure the local order is kept${row.off ? ' · prescreen off (<a href="/settings?tab=pipeline#prescreen">Pipeline</a>)' : ''}</span>` : editable ? chainTags(row, catalog, true, view) : '';
     const paid = row.paidWarning ? `<br><span class="badge badge-warn" data-paid-credits="${row.stage}">${htmlEscape(row.paidWarning)}</span>` : '';
     return `<tr data-stage="${row.stage}"${row.off ? ' class="stage-off"' : ''}><th scope="row">${htmlEscape(row.label)}${paid}${editor ? `<br>${editor}` : ''}</th><td>${engineSelect(row)}</td><td>${model}</td><td>${effort}</td><td>${chain}</td></tr>`;
   }).join('');
@@ -145,8 +151,22 @@ export function assignmentsForm(view, settings) {
   </form>`;
 }
 
+// Engine Mode: two segments at the top of the tab. ChatGPT Only moves every task to Codex and saves the
+// assignments it replaces; Custom puts them back (src/engines/engine-mode.mjs). Shown as Custom after any
+// edit, with the saved copy still restorable.
+export function engineModeSwitch(view, { timeZone } = {}) {
+  const mode = view.engineMode?.mode || 'custom';
+  const savedAt = view.engineMode?.savedAt || null;
+  const segments = ENGINE_MODES.map(value => `<button type="submit" name="mode" value="${value}" class="segment${value === mode ? ' active' : ''}" aria-pressed="${value === mode}" data-engine-mode="${value}">${htmlEscape(ENGINE_MODE_LABELS[value])}</button>`).join('');
+  const saved = savedAt ? ` · Saved Assignments From ${htmlEscape(formatLocalDateTime(savedAt, timeZone))}` : '';
+  const note = mode === 'chatgpt-only'
+    ? `Every task runs on ChatGPT through Codex; no fallback chain names a Claude model.${savedAt ? ' Custom restores the assignments saved at the switch.' : ''}`
+    : savedAt ? 'Custom: the Task Assignments below were edited after switching. Click Custom to restore the saved assignments.' : 'Custom: each task uses the engine and model set in Task Assignments.';
+  return `<form method="post" action="/settings/engine-mode" class="engine-mode" id="engine-mode" data-mode="${mode}"><span class="engine-mode-label">Engine Mode</span><div class="segmented" role="group" aria-label="Engine Mode">${segments}</div><span class="muted engine-mode-note">${htmlEscape(note)}${savedAt ? `<span class="nowrap">${saved}</span>` : ''}</span></form>`;
+}
+
 export function subscriptionsAndModels(view, { timeZone, connectionRow, refresh, checked = '' }) {
-  return `<section id="subscriptions"><h2 class="section-title">Subscriptions <span class="section-note">${checked.replace(/<\/?p[^>]*>/g, '')}</span></h2><div class="pair-grid">${view.cards.map(card => subscriptionCard(card, { timeZone, connectionRow, refresh })).join('')}</div></section>
+  return `${engineModeSwitch(view, { timeZone })}<section id="subscriptions"><h2 class="section-title">Subscriptions <span class="section-note">${checked.replace(/<\/?p[^>]*>/g, '')}</span></h2><div class="pair-grid">${view.cards.map(card => subscriptionCard(card, { timeZone, connectionRow, refresh })).join('')}</div></section>
   <section id="models"><h2 class="section-title">Models <form method="post" action="/settings/models/recheck" class="inline"><button class="link-button" type="submit" title="Forget every unavailable and unknown-model mark; the next call tries those models again">Re-check Models</button></form></h2><div class="pair-grid">${view.cards.map(card => modelsTable(card, { timeZone })).join('')}</div></section>`;
 }
 
@@ -198,6 +218,12 @@ export const MODEL_SETTINGS_STYLES = `
 .chain-edit .arrow{color:var(--ink-3)}
 .chain-add{width:6.5em;min-height:26px !important;font-size:var(--fs-meta) !important}
 .check.small{font-size:var(--fs-meta);font-weight:400}
+.engine-mode{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2) var(--space-3);margin:0 0 var(--space-3)}
+.engine-mode-label{font-weight:600}
+.segmented{display:inline-flex;padding:2px;gap:2px;background:var(--line);border-radius:var(--r-sm);--in-r:max(var(--r-xs), calc(var(--r-sm) - 2px))}
+.segment{min-height:calc(var(--control-height) - 4px);padding:0 var(--space-3);border:0;background:none;color:var(--ink-2);font:inherit;font-weight:600;border-radius:var(--in-r);cursor:pointer}
+.segment.active{background:var(--surface);color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.engine-mode-note{font-size:var(--fs-meta)}
 .stage-off{opacity:.65}
 @media (max-width:1000px){.pair-grid{grid-template-columns:1fr}}
 @media (max-width:640px){

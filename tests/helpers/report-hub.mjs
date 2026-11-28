@@ -54,13 +54,13 @@ export function selectedMatches() {
   ];
 }
 
-export async function prepareReportProject() {
+export async function prepareReportProject({ engine = 'local_only' } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'report-speed-'));
   await fs.mkdir(path.join(root, 'state', 'logs'), { recursive: true });
   await fs.copyFile(new URL('../fixtures/data-resume.md', import.meta.url), path.join(root, 'data-resume.md'));
   const config = {
     lookbackHours: 24, timeZone: 'America/Chicago', minimumMatchScore: 70, outputDirectory: './output',
-    semanticMatching: { engine: 'local_only', acceptedMatchLevels: ['high'] }, reports: { xlsx: { enabled: false } },
+    semanticMatching: { engine, acceptedMatchLevels: ['high'] }, reports: { xlsx: { enabled: false } },
     resumes: { autoRefresh: false, tracks: [{ id: 'data', label: 'Data', profile: './data-resume.md', enabled: true }] },
     preferences: { roleTypes: ['internship', 'new_grad', 'entry_level'], graduationDate: '2027-05' }, network: { fetchDescriptions: false },
   };

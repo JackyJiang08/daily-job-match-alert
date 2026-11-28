@@ -23,6 +23,7 @@ import { refreshStatusLetters } from '../status-summary.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createAuthWatch } from './auth-watch.mjs';
+import { claudeInUse } from '../engines/engine-mode.mjs';
 
 export const DEFAULT_HUB_PORT = 4747;
 export const HUB_HOST = '127.0.0.1';
@@ -124,6 +125,7 @@ export function createHubContext(options) {
     },
     notify: text => ctx.notify(text),
     timeZone: async () => (await ctx.loadConfig().catch(() => ({}))).timeZone || 'America/Chicago',
+    claudeInUse: async () => claudeInUse(await ctx.loadConfig().catch(() => ({}))),
   });
   return ctx;
 }

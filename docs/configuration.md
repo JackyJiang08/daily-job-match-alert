@@ -81,7 +81,10 @@ reports `loggedIn: false` or `authMethod: none`, or the status command itself fa
 mid-run ("Failed to authenticate", "OAuth session expired", "not logged in"). When Scoring's chain
 ends with a ChatGPT model (`quotaPolicy.fallbackEngine` `codex`) and Codex is signed in, Codex
 reviews the rest of the run; otherwise every posting not yet scored waits for the next run (never
-marked unreviewed). Either way the report header says "Claude signed out", `warnings.txt` and the
+marked unreviewed). When Codex reviewed every posting (none deferred, none left with local scores),
+the report and Status show a yellow line instead: "Reviewed with ChatGPT because Claude is signed
+out. Run `claude auth login --claudeai` to switch back."; the red "Claude signed out" stays only
+when a posting went unreviewed. Either way `warnings.txt` and the
 Run Details give the reason, and the macOS notification "Claude is signed out. Run claude auth
 login --claudeai" goes out. Once the login works again, the held postings are caught up after each
 run's own postings (see Catch-up below). The hub checks the login every 10 minutes: when it finds
@@ -139,7 +142,27 @@ fallback, or Opus). `config.json` is never rewritten: a task whose configured ch
 Fable shows "Fable Uses Paid Credits On Pro" beside it in Settings → Subscriptions & Models → Task
 Assignments (change the model or the chain there), the sidebar's Models line reads "Review ·
 Opus 5.5" with the reason on hover, the run's Run Details carry one info line, and the Test button
-refuses Fable. Back on Max, everything is as before.
+refuses Fable. On Pro the Claude Models table shows Fable as "Paid Credits on Pro" (in the warning
+color) instead of "Available", and every Model select in Settings lists it as
+"claude-fable-5-1 (fable) (Paid Credits on Pro)". Back on Max, everything is as before.
+
+**Engine Mode.** The top of Settings → Subscriptions & Models has a two-part switch. ChatGPT Only
+moves every task to Codex: Scoring and Supplemental on gpt-5.6-sol (the registry's default ChatGPT
+model) at medium effort, Cover Letter Draft, Cover Letter Editor and Prescreen on Codex with the
+model and effort they already had there (a stage that ran on Claude takes that stage's Codex
+default), and every fallback chain without its Claude models. Before it changes anything it copies
+the keys it touches (`semanticMatching.engine`, `model`, `models`, `reasoningEffort`, and the three
+stages of `models.assignments`) into `models.savedAssignments` in `config.json`; Custom puts them
+back key by key and removes the copy. Both are written like Save Assignments, under the run lock.
+The mode is not stored: the switch reads ChatGPT Only while the copy exists and the assignments are
+exactly what ChatGPT Only made of it, so any edit in Task Assignments shows Custom, and the copy
+stays until Custom restores it.
+
+While no stage names a Claude model as its model or in its chain (ChatGPT Only, or a local-only
+setup), the hub still checks the login every 10 minutes but sends no notification and puts no banner
+on Status, the sidebar's Login line reads "Claude · Not Used" in grey, and the nightly run never
+starts the Claude CLI (Scoring's run-start check asks Codex), so no report carries a Claude banner.
+As soon as any stage names Claude again, all of it comes back.
 
 Both run as child processes with every `ANTHROPIC_*`, `AWS_*`, and `OPENAI_*` variable, plus the
 Bedrock, Vertex, and Google credential switches, removed from the environment, so neither can be

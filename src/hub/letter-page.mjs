@@ -45,10 +45,11 @@ function companyOfSalutation(salutation, fallback) {
 
 // The letter as the page shows it, from the saved record and letter.md (or, for a letter.md in another shape,
 // the record's paragraphs with the current profile around them).
-export function letterViewOf(existing, { profile = {}, assemble } = {}) {
+// A record without createdAt is dated by `now` (the hub's clock).
+export function letterViewOf(existing, { profile = {}, assemble, now = new Date() } = {}) {
   const record = existing?.record || {};
   const parsed = parseLetterMarkdown(existing?.markdown);
-  const letter = parsed || assemble({ profile, company: record.company, paragraphs: record.paragraphs || [], now: new Date(record.createdAt || Date.now()), timeZone: record.timeZone || 'America/Chicago' });
+  const letter = parsed || assemble({ profile, company: record.company, paragraphs: record.paragraphs || [], now: record.createdAt ? new Date(record.createdAt) : now, timeZone: record.timeZone || 'America/Chicago' });
   const company = companyOfSalutation(letter.salutation, record.company);
   const notes = record.reviewClearedAt ? [] : classifyEditorNotes(record.editorNotes || []).needsReview;
   return { ...letter, company, notes, pdfFileName: record.pdfFileName || null };

@@ -191,7 +191,7 @@ export function renderReportBody(view) {
   const quotaNote = view.quotaNote ? `<p class="quota-note" data-quota-note>${htmlEscape(view.quotaNote)}</p>` : '';
   return `${renderToolbar(view.toolbar)}
 ${quotaNote}${view.integrityBanner ? `<div class="banner" data-banner="integrity">${htmlEscape(view.integrityBanner)}</div>` : ''}${view.networkBanner ? `<div class="banner" data-banner="network">${htmlEscape(view.networkBanner)}</div>` : ''}${view.notReviewedBanner ? `<div class="banner" data-banner="not-reviewed" ${alert}>${htmlEscape(view.notReviewedBanner)}</div>` : ''}
-${view.authBanner ? `<div class="banner" data-banner="auth" ${alert}>${htmlEscape(view.authBanner)}</div>` : ''}${view.banner ? `<div class="banner" data-banner="quota">${htmlEscape(view.banner)}</div>` : ''}
+${view.authBanner ? `<div class="banner" data-banner="auth" ${alert}>${htmlEscape(view.authBanner)}</div>` : ''}${view.authNotice ? `<div class="banner" data-banner="auth" data-tone="warn">${htmlEscape(view.authNotice)}</div>` : ''}${view.banner ? `<div class="banner" data-banner="quota">${htmlEscape(view.banner)}</div>` : ''}
 ${list}${notReviewedGroup}
 ${renderRunDetails(view.runDetails)}
 <footer class="foot">${htmlEscape(view.footer)}</footer>`;

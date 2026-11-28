@@ -12,11 +12,14 @@ import { planView, displayPlan } from '../engines/plans.mjs';
 import { formatLocalDateTime } from '../time-format.mjs';
 import { usageWindow } from '../engines/usage.mjs';
 import { PAID_CREDIT_WARNING, paidCreditModel } from '../engines/plan-models.mjs';
+import { claudeInUse, engineModeOf } from '../engines/engine-mode.mjs';
 
 export const STATUS_LABELS = {
   available: 'Available', not_verified: 'Not Verified', weekly_limit: 'Weekly Limit', not_on_plan: 'Unavailable', unknown_model: 'Unknown Model',
 };
-export const STATUS_TONES = { available: 'good', not_verified: 'muted', weekly_limit: 'warn', not_on_plan: 'bad', unknown_model: 'bad' };
+// paid_credits is not a recorded state: the Claude table shows it for a model the plan bills to paid usage
+// credits (Fable on Pro), whatever the availability record says.
+export const STATUS_TONES = { available: 'good', not_verified: 'muted', weekly_limit: 'warn', not_on_plan: 'bad', unknown_model: 'bad', paid_credits: 'warn' };
 const BLOCKING = new Set(['not_on_plan', 'unknown_model', 'weekly_limit']);
 
 // "Available", "Unavailable on Pro", "Weekly Limit Until Oct 8, 2026, 9:00 AM" (the CLI's reset time, or
@@ -76,13 +79,16 @@ export function modelSettingsView({ config = {}, settings = {}, connections = nu
     const window = usage?.entries ? usageWindow({ entries: usage.entries.filter(entry => entry.engine === engine) }, usage.options) : null;
     const tokensByModel = window?.total?.calls ? Object.entries(window.byModel).map(([model, totals]) => ({ model, totals })).sort((a, b) => (b.totals.input + b.totals.output) - (a.totals.input + a.totals.output)) : [];
     const models = providerModels(catalog, provider).map(entry => {
-      const status = modelStatus(record, entry.id, { now, weeklyReset, timeZone });
+      const recorded = modelStatus(record, entry.id, { now, weeklyReset, timeZone });
+      // On Pro, Fable reads "Paid Credits on Pro" (warn) instead of its availability: runs never call it.
+      const paid = provider === 'anthropic' && paidCreditModel(entry.id, plan.plan, catalog);
+      const status = paid ? { ...recorded, state: 'paid_credits' } : recorded;
       const stagesUsing = usedBy(entry.id);
       return {
-        ...entry, status, statusText: statusText(status, timeZone, plan.plan), usedBy: stagesUsing,
+        ...entry, status, paid, statusText: paid ? `Paid Credits on ${planLabel(plan.plan)}` : statusText(status, timeZone, plan.plan), usedBy: stagesUsing,
         version: status.resolvedId || null, newVersion: newerRelease(entry, status.resolvedId, catalog),
         // Models nobody uses and nothing has called fold under "Show all models".
-        folded: !status.lastUsedAt && !stagesUsing.length && status.state === 'not_verified',
+        folded: !status.lastUsedAt && !stagesUsing.length && recorded.state === 'not_verified',
       };
     });
     return {
@@ -93,5 +99,9 @@ export function modelSettingsView({ config = {}, settings = {}, connections = nu
       weeklyReset: provider === 'anthropic' ? { value: weeklyReset, label: weeklyReset ? `${WEEKDAY_LABELS[weeklyReset.day]} ${weeklyReset.time}` : null } : null,
     };
   };
-  return { catalog, cards: [card('anthropic'), card('openai')], stages, assignments, displayPlan };
+  // The models a plan bills to paid usage credits, for the " (Paid Credits on Pro)" suffix in every Model select.
+  const paidLabel = claudePlan.plan ? `Paid Credits on ${planLabel(claudePlan.plan)}` : null;
+  const paidModels = new Set(catalog.filter(entry => entry.provider === 'anthropic' && paidCreditModel(entry.id, claudePlan.plan, catalog)).map(entry => entry.id));
+  const engineMode = { mode: engineModeOf(config), savedAt: config.models?.savedAssignments?.savedAt || null, claudeInUse: claudeInUse(config) };
+  return { catalog, cards: [card('anthropic'), card('openai')], stages, assignments, displayPlan, paidModels, paidLabel, engineMode };
 }

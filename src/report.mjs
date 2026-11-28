@@ -18,7 +18,7 @@ import { describePrescreen, funnelText } from './prescreen-text.mjs';
 import { roleFamilyCountsText } from './role-families.mjs';
 import { seenDropMessage } from './state-integrity.mjs';
 import { NOT_REVIEWED_TITLE, isNotReviewed, notReviewedHeadline, splitReportJobs } from './review-status.mjs';
-import { CLAUDE_SIGNED_OUT } from './engines/engine-errors.mjs';
+import { CLAUDE_SIGNED_OUT, REVIEWED_WITH_CHATGPT } from './engines/engine-errors.mjs';
 import { jobDescriptionHtml } from './jd-html.mjs';
 
 export const REPORT_TITLE = 'Daily Job Match Alert';
@@ -440,6 +440,10 @@ export function signedOutBanner(auth) {
   return `${CLAUDE_SIGNED_OUT}. ${outcome ? `${outcome} ` : ''}Run \`claude auth login --claudeai\` in Terminal.`;
 }
 
+export function reviewedByFallback(auth, notReviewedCount = 0) {
+  return Boolean(auth?.takenOverBy) && !Number(auth.deferred || 0) && !Number(notReviewedCount || 0);
+}
+
 // The view object consumed by report-components; the hub renders the same view inside its shell with
 // `embedded: true`. Both title the masthead with the report's date.
 // `jobs` are the day's matches; a posting no model reviewed (an older payload kept them there) moves to the
@@ -481,7 +485,10 @@ export function buildReportView(matchJobs, meta, options = {}) {
     // The browser tab: "November 14, 2026 · 42 Jobs".
     tabTitle: `${formatLongDate(meta.date, meta.timeZone)} · ${jobCountLabel(jobs.length)}`,
     quotaNote: meta.quotaNote || null,
-    authBanner: signedOutBanner(meta.authExpired),
+    // Signed out, but Codex reviewed every posting (none deferred, none left with local scores only): a yellow
+    // line instead of the red one.
+    authBanner: reviewedByFallback(meta.authExpired, notReviewed.length) ? null : signedOutBanner(meta.authExpired),
+    authNotice: reviewedByFallback(meta.authExpired, notReviewed.length) ? REVIEWED_WITH_CHATGPT : null,
     banner: meta.authExpired ? null : (meta.quota?.banner || null),
     notReviewedBanner: notReviewed.length ? `${notReviewedHeadline(notReviewed.length)}: the scoring engine was unavailable, so they kept only the local triage score. They are not matches; see "${NOT_REVIEWED_TITLE}" at the bottom.` : null,
     networkBanner: meta.networkOutage ? meta.networkOutage.detail || meta.networkOutage.message : null,

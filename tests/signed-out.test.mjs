@@ -279,7 +279,7 @@ test('the hub checks the login every 10 minutes: signed out marks Claude signed 
     assert.equal(AUTH_CHECK_INTERVAL_MS, 10 * 60 * 1000);
     assert.equal((await watch.check()).notified, true);
     assert.deepEqual(notices, ['Claude is signed out. Run claude auth login --claudeai']);
-    assert.deepEqual(claudeAuthView({ authState }, null), { expired: true, at: '2026-10-28T14:00:00.000Z', notice: claude.reason, source: 'login check' });
+    assert.deepEqual(claudeAuthView({ authState }, null), { expired: true, at: '2026-10-28T14:00:00.000Z', notice: claude.reason, source: 'login check', reviewedByFallback: false });
     clock.value = new Date('2026-10-28T14:10:00Z');
     assert.equal((await watch.check()).notified, false, 'the same local day: no second notification');
     clock.value = new Date('2026-10-29T04:50:00Z'); // 11:50 PM in Chicago, still the 28th
@@ -305,7 +305,7 @@ test('the hub checks the login every 10 minutes: signed out marks Claude signed 
 });
 
 test('the hub Status page, sidebar, and Connections card say "Claude signed out" once the login check sees it', async () => {
-  const root = await prepareReportProject();
+  const root = await prepareReportProject({ engine: 'claude' });
   const notices = [];
   const hub = await startReportHub(root, { context: {
     describeConnections: async () => ({ claude: { installed: true, connected: false, signedOut: true, hint: 'claude auth login --claudeai', reason: 'Claude is signed out (claude auth status: loggedIn=false, authMethod="none")' }, codex: { installed: false, connected: false } }),

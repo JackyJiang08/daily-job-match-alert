@@ -61,13 +61,13 @@ test('Next Run, overdue, and the dormant probe time follow the installed schedul
     await installPlist(root, 18, 0);
     page = await status();
     assert.match(page, /<dt>Next Run<\/dt><dd>Oct 17, 2026, 6:00 PM<\/dd>/, 'yesterday\'s 18:00 slot was covered by the 8:00 PM run: not overdue');
-    assert.match((await hub.request('/reports')).text, /<b>Next Run<\/b><span id="next-run" data-at="2026-10-17T23:00:00\.000Z"/);
+    assert.match((await hub.request('/reports')).text, /<b>Next Run<\/b><span id="next-run" class="one-line" data-at="2026-10-17T23:00:00\.000Z"/);
 
     // Moved to 7:30: this morning's slot passed with no run since, so it is overdue; the probe moves too.
     await installPlist(root, 7, 30);
     page = await status();
     assert.match(page, /<dt>Next Run<\/dt><dd>Oct 18, 2026, 7:30 AM <span class="badge badge-bad" data-badge="overdue">Overdue<\/span><\/dd>/);
-    assert.match((await hub.request('/reports')).text, /<b>Next Run<\/b><span id="next-run" data-at="2026-10-17T12:30:00\.000Z" data-overdue-suffix="">Oct 17, 7:30 AM · <span class="rel overdue">overdue<\/span>/);
+    assert.match((await hub.request('/reports')).text, /<b>Next Run<\/b><span id="next-run" class="one-line" data-at="2026-10-17T12:30:00\.000Z" data-overdue-suffix="" title="Oct 17, 7:30 AM · overdue"><span class="clock">Oct 17, 7:30 AM<\/span><span class="rel-part"> · <span class="rel overdue">overdue<\/span>/);
     assert.match(page, /data-next-probe="2026-10-31T12:30:00.000Z">Next probe Oct 31, 2026, 7:30 AM/);
   } finally {
     await hub.close();

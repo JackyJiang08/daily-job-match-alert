@@ -901,6 +901,11 @@ test('an uncertain company blocks one-click generation and Save & Render, sends 
 
 test('an expired Claude login reaches the card and the panel as one sentence, flips the hub to Session expired, offers Codex when signed in, and clears on Refresh', async () => {
   const root = await prepareProject();
+  // A letter stage on Claude: with no task on Claude the sidebar would read "Claude · Not Used" instead.
+  const configFile = path.join(root, 'config.json');
+  const config = JSON.parse(await fs.readFile(configFile, 'utf8'));
+  config.models = { assignments: { letterDraft: { engine: 'claude', model: 'claude-fable-5-1', fallback: [] } } };
+  await fs.writeFile(configFile, JSON.stringify(config, null, 2));
   const mode = { value: 'expired' };
   const envelope = { type: 'result', subtype: 'success', is_error: true, result: 'Failed to authenticate: OAuth session expired and could not be refreshed', num_turns: 1, modelUsage: {} };
   const engineFor = ({ engine = 'claude', model = 'fable' } = {}) => ({

@@ -18,7 +18,7 @@ import { HubLockedError } from './config-file.mjs';
 import { parseMultipart } from './multipart.mjs';
 import {
   HubInputError, annotateConnections, assertDate, buildStatusView, claudeAuthView, clearModelAvailability, configuredCliCommands, desktopCopyPath, desktopWorkbookPath, listReportSummaries, loadTracksView, modelAvailabilityView, readErrorReport,
-  autoLettersView, latestReportSummary, readReportPayload, readSettings, resumeAtsBoard, saveAssignments, saveAutoLetters, saveLetterRules, saveOutreachSettings, validateLetterRules, savePrescreen, saveWeeklyReset, saveCliPath, saveSettings, selectResumeVersion, setTrackEnabled, sidebarSummary, uploadResumePdf, ModelTestBusyError, savePlan, testModel,
+  autoLettersView, latestReportSummary, readReportPayload, readSettings, resumeAtsBoard, saveAssignments, saveAutoLetters, saveEngineMode, saveLetterRules, saveOutreachSettings, validateLetterRules, savePrescreen, saveWeeklyReset, saveCliPath, saveSettings, selectResumeVersion, setTrackEnabled, sidebarSummary, uploadResumePdf, ModelTestBusyError, savePlan, testModel,
 } from './services.mjs';
 import { localDate } from '../time-format.mjs';
 import { LETTER_SCRIPT, ONECLICK_SCRIPT, SAMPLE_TRACK_SCRIPT, letterPanel, lettersPage, sampleTrackLabels, trackLabelOf } from './letter-views.mjs';
@@ -403,7 +403,7 @@ export function createHubHandler(ctx) {
   // Open CoverLetter: the letter on its own page (src/hub/letter-page.mjs), with Copy and Regenerate only.
   async function letterView(existing) {
     const readiness = await ctx.letterStore.readiness();
-    return letterViewOf(existing, { profile: readiness.profile || {}, assemble: assembleLetter });
+    return letterViewOf(existing, { profile: readiness.profile || {}, assemble: assembleLetter, now: ctx.now() });
   }
 
   async function getLetterPage(date, existing, response) {
@@ -469,6 +469,15 @@ export function createHubHandler(ctx) {
         await saveAssignments(ctx, fields);
         ctx.connections?.reset?.();
         redirect(response, '/settings?tab=models#assignments-form', 'Task assignments saved to config.json');
+        return;
+      }
+      case '/settings/engine-mode': {
+        const outcome = await saveEngineMode(ctx, fields);
+        ctx.connections?.reset?.();
+        const message = outcome.mode === 'chatgpt-only'
+          ? (outcome.changed ? 'Engine Mode: ChatGPT Only. The previous assignments were saved to config.json' : 'Engine Mode is already ChatGPT Only')
+          : (outcome.changed ? 'Engine Mode: Custom. The saved assignments were restored' : 'No saved assignments to restore; nothing changed');
+        redirect(response, '/settings?tab=models#engine-mode', message);
         return;
       }
       case '/settings/plans/weekly-reset': {

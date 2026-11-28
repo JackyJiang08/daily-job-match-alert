@@ -9,6 +9,7 @@ import { DATE_SLOT, MENU_SLOT } from '../report-components.mjs';
 import { formatCount, formatDateLabel, formatElapsed, formatLongDate, formatMonthLabel, formatLocalDateTime, formatLocalDay, formatLocalShort, formatRelativeTime } from '../time-format.mjs';
 import { planLabel } from '../engines/quota.mjs';
 import { modelShortName } from '../engines/assignments.mjs';
+import { REVIEWED_WITH_CHATGPT } from '../engines/engine-errors.mjs';
 import { USAGE_PURPOSES, describeTotals, formatTokens } from '../engines/usage.mjs';
 import { htmlEscape } from '../utils.mjs';
 import { DEFAULT_SCHEDULE, scheduleClock } from '../schedule.mjs';
@@ -37,7 +38,7 @@ export const HUB_STYLES = `
 .hub-nav .mini{margin:auto 0 0 var(--space-3);padding-top:var(--space-4);border-top:1px solid var(--line);font-size:var(--fs-meta);line-height:1.5;color:var(--ink-2)}
 .hub-nav .mini b{display:block;font-weight:600;color:var(--ink-2)}
 .hub-nav .mini .ok{color:var(--accent)}.hub-nav .mini .bad{color:var(--bad-ink)}.hub-nav .mini .warn{color:var(--warn-ink)}
-.hub-nav .mini .rel{white-space:nowrap}.hub-nav .mini .rel.overdue{color:var(--bad-ink);font-weight:600}
+.hub-nav .mini .rel{white-space:nowrap}.hub-nav .mini .one-line{display:block;white-space:nowrap;overflow:hidden}.hub-nav .mini .one-line.compact .rel-part{display:none}.hub-nav .mini .rel.overdue{color:var(--bad-ink);font-weight:600}
 .hub-nav .mini .model{display:block;padding-left:var(--space-2);text-indent:calc(-1 * var(--space-2));overflow-wrap:anywhere}
 .hub-nav .mini .model.fallback{color:var(--warn-ink)}
 .hub-main{padding:var(--space-5) var(--space-5) var(--space-6);min-width:0}
@@ -49,6 +50,7 @@ export const HUB_STYLES = `
 .flash{margin:0 0 var(--space-4);padding:var(--space-3) var(--space-4);border-radius:var(--r-md);font-size:var(--fs-body)}
 .flash.notice{background:var(--accent-soft);color:var(--accent)}
 .flash.error{background:var(--bad-bg);color:var(--bad-ink)}
+.flash.warn{background:var(--warn-bg);color:var(--warn-ink)}
 /* The report takes the whole width beside the navigation. */
 .hub-content:has(.report-view){max-width:none}
 /* The top row's date controls: ‹ date ›, then " · N Jobs". The date never shrinks or wraps. */
@@ -206,9 +208,23 @@ export const HUB_SCRIPT = `
       return 'in ' + days + 'd' + (hours % 24 ? ' ' + (hours % 24) + 'h' : '');
     }
     var suffix = next.dataset.overdueSuffix || '';
-    function tick() { var text = relative(); rel.textContent = text === 'overdue' ? text + suffix : text; rel.classList.toggle('overdue', text === 'overdue'); }
+    var clock = next.querySelector('.clock');
+    // One line: when "Nov 28, 6:00 PM · in 19h 48m" does not fit the column, the relative part moves into
+    // the hover title (which always holds the whole line).
+    function fit() {
+      next.classList.remove('compact');
+      if (next.scrollWidth > next.clientWidth + 1) next.classList.add('compact');
+    }
+    function tick() {
+      var text = relative();
+      rel.textContent = text === 'overdue' ? text + suffix : text;
+      rel.classList.toggle('overdue', text === 'overdue');
+      next.title = (clock ? clock.textContent + ' · ' : '') + rel.textContent;
+      fit();
+    }
     tick();
     setInterval(tick, 60000);
+    window.addEventListener('resize', fit);
   }
   // A run in progress: keep the elapsed time ticking too.
   var running = document.getElementById('running-elapsed');
@@ -241,15 +257,19 @@ function renderMiniStatus(sidebar, timeZone, now) {
   const next = sidebar.running
     ? `<span id="next-run" data-running="1"${sidebar.runningSince ? ` data-since="${htmlEscape(sidebar.runningSince)}"` : ''}><span class="ok">Running</span>${sidebar.runningSince ? ` since ${htmlEscape(formatLocalShort(sidebar.runningSince, timeZone))} · <span class="rel" id="running-elapsed">${htmlEscape(formatElapsed(sidebar.runningSince, now))}</span>` : ''}</span>`
     : sidebar.nextRunAt
-      ? `<span id="next-run" data-at="${htmlEscape(sidebar.nextRunAt)}" data-overdue-suffix="${htmlEscape(suffix)}">${htmlEscape(formatLocalShort(sidebar.nextRunAt, timeZone))} · <span class="rel${relative === 'overdue' ? ' overdue' : ''}">${htmlEscape(relative === 'overdue' ? `overdue${suffix}` : relative)}</span></span>`
+      ? `<span id="next-run" class="one-line" data-at="${htmlEscape(sidebar.nextRunAt)}" data-overdue-suffix="${htmlEscape(suffix)}" title="${htmlEscape(`${formatLocalShort(sidebar.nextRunAt, timeZone)} · ${relative === 'overdue' ? `overdue${suffix}` : relative}`)}"><span class="clock">${htmlEscape(formatLocalShort(sidebar.nextRunAt, timeZone))}</span><span class="rel-part"> · <span class="rel${relative === 'overdue' ? ' overdue' : ''}">${htmlEscape(relative === 'overdue' ? `overdue${suffix}` : relative)}</span></span></span>`
       : '—';
-  // Plan: one line per subscription ("Claude Max → Pro Oct 26", "ChatGPT Plus"); an expired Claude login
-  // replaces the Claude line.
+  // Plan: one line per subscription ("Claude Pro", "ChatGPT Plus"), both kept while Claude is signed out
+  // (the plan last reported stands in when the probe has none).
   const lines = sidebar.planLines || {};
-  const claudeLine = sidebar.claudeAuth?.expired ? null : lines.claude && lines.claude.plan ? `<span data-plan="claude">${htmlEscape(lines.claude.sidebar)}</span>` : null;
+  const claudeLine = lines.claude && lines.claude.plan ? `<span data-plan="claude">${htmlEscape(lines.claude.sidebar)}</span>` : null;
   const chatgptLine = lines.chatgpt && lines.chatgpt.plan ? `<span data-plan="chatgpt">${htmlEscape(lines.chatgpt.sidebar)}</span>` : null;
   const planBlock = claudeLine || chatgptLine ? `<b>Plan</b>${[claudeLine, chatgptLine].filter(Boolean).join('<br>')}` : '';
-  const auth = `${sidebar.claudeAuth?.expired ? '<b>Login</b><span class="bad" data-auth="expired">Claude signed out</span>' : ''}${planBlock}`;
+  // Login: grey "Claude · Not Used" while no task names a Claude model; red "Claude signed out" otherwise.
+  const login = sidebar.claudeInUse === false
+    ? '<b>Login</b><span class="muted" data-auth="not-used">Claude · Not Used</span>'
+    : sidebar.claudeAuth?.expired ? '<b>Login</b><span class="bad" data-auth="expired">Claude signed out</span>' : '';
+  const auth = `${login}${planBlock}`;
   // One line per task (Review, Prescreen, CoverLetter): the model it would use now; a fallback is marked and
   // its hover names the model it stands in for and why.
   const models = (sidebar.models || []).slice(0, 3).map(item => {
@@ -738,11 +758,15 @@ export function statusPage({ status, timeZone }) {
     : nextRun.at
       ? `${at(nextRun.at)}${status.overdue ? ` <span class="badge badge-bad" data-badge="overdue">Overdue${status.waitingOnQuota ? ' (Waiting on Quota)' : ''}</span>` : status.dueNow ? ' <span class="badge badge-warn" data-badge="due-now">Due Now</span>' : ''}${nextRun.installed ? '' : ` <span class="badge badge-warn" data-badge="not-installed">LaunchAgent Not Installed</span> <span class="muted">showing the ${scheduleClock(DEFAULT_SCHEDULE)} default</span>`}`
       : '—';
-  const authBanner = status.claudeAuth?.expired
+  // No task names a Claude model: the login is still checked, but nothing is shown for it.
+  const authBanner = status.claudeInUse === false ? ''
+    : status.claudeAuth?.expired && status.claudeAuth.reviewedByFallback
+      ? `<div class="flash warn" data-banner="auth-expired" data-tone="warn">${htmlEscape(REVIEWED_WITH_CHATGPT).replace(/`([^`]+)`/g, '<code>$1</code>')} <form class="inline" method="post" action="/settings/connections/refresh"><input type="hidden" name="back" value="status"><button class="btn secondary small" type="submit">Refresh</button></form></div>`
+    : status.claudeAuth?.expired
     ? `<div class="flash error" data-banner="auth-expired">Claude signed out. Run <code>claude auth login --claudeai</code> in Terminal, then Refresh. Until then the nightly review goes to Codex when a ChatGPT model ends Scoring's fallback chain and Codex is signed in; otherwise the postings wait for the next run.${status.claudeAuth.at ? ` <span class="muted">Seen ${at(status.claudeAuth.at)}${status.claudeAuth.source ? ` (${htmlEscape(status.claudeAuth.source)})` : ''}.</span>` : ''} <form class="inline" method="post" action="/settings/connections/refresh"><input type="hidden" name="back" value="status"><button class="btn secondary small" type="submit">Refresh</button></form></div>`
     : '';
   const planBanner = status.planChange
-    ? `<div class="flash notice" data-banner="plan-change">${htmlEscape(status.planChange.message)} <a href="/settings">Review Settings</a>${status.claudeAuth?.expired ? ' <span class="muted">If the plan did not actually change, run <code>claude auth login --claudeai</code> to refresh the login.</span>' : ''}</div>`
+    ? `<div class="flash notice" data-banner="plan-change">${htmlEscape(status.planChange.message)} <a href="/settings">Review Settings</a>${status.claudeAuth?.expired && status.claudeInUse !== false ? ' <span class="muted">If the plan did not actually change, run <code>claude auth login --claudeai</code> to refresh the login.</span>' : ''}</div>`
     : '';
   return `<h1 class="hub-title">Status</h1>
   ${integrityBanner(status.integrity, at)}${planBanner}
