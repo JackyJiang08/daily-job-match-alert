@@ -38,7 +38,8 @@ test('the catalog: every list names its domains, role type and season', () => {
     assert.ok(Array.isArray(list.domains) && list.domains.length, `${list.id} has domains`);
     assert.ok(['internship', 'new_grad'].includes(list.roleType), `${list.id} has a role type`);
   }
-  for (const list of GITHUB_LISTS) assert.match(list.season, /^20\d{2}$/, `${list.id} has a season`);
+  for (const list of GITHUB_LISTS) assert.match(list.season, list.id.startsWith('jobright') ? /^rolling$/ : /^20\d{2}$/, `${list.id} has a season`);
+  assert.equal(githubLists({ sources: { githubLists: { lists: { jobrightDataAnalysisNewGrad: { url: 'https://example.com/2027-Data-Analysis-New-Grad/README.md' } } } } }).find(list => list.id === 'jobrightDataAnalysisNewGrad').season, 'rolling', 'a rolling list stays rolling');
   assert.equal(seasonFromUrl(SIMPLIFY_INTERNSHIPS), '2027');
   assert.equal(seasonFromUrl(SIMPLIFY_NEW_GRAD), null, 'a list with no year has no season');
   assert.equal(githubLists({ sources: { githubLists: { lists: { vanshNewGrad: { url: 'https://example.com/New-Grad-2028/README.md' } } } } }).find(list => list.id === 'vanshNewGrad').season, '2028', 'an overridden URL carries its own year');
@@ -160,4 +161,40 @@ test('npm run doctor: a list from another class and an uncovered role are flagge
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test('Status: a list off for its role type says Role Type Not Selected; one switched off in config.json says Off in Config', async () => {
+  const { builtinSources } = await import('../src/collectors/catalog.mjs');
+  const rows = builtinSources({ preferences: { roleTypes: ['internship'] }, sources: { githubLists: { lists: { vanshInternships: { enabled: false } } } } });
+  const reason = id => rows.find(row => row.id === id).offReason;
+  assert.equal(reason('vanshNewGrad'), 'role-type');
+  assert.equal(reason('vanshInternships'), 'config');
+  assert.equal(reason('simplifyNewGrad'), 'config');
+  assert.equal(reason('zapplyInternships'), null);
+
+  const { prepareReportProject, startReportHub } = await import('./helpers/report-hub.mjs');
+  const root = await prepareReportProject();
+  const file = path.join(root, 'config.json');
+  const config = JSON.parse(await fs.readFile(file, 'utf8'));
+  config.preferences = { ...config.preferences, roleTypes: ['internship'] };
+  config.sources = { ...config.sources, githubLists: { enabled: true, lists: { vanshInternships: { enabled: false } } } };
+  await fs.writeFile(file, JSON.stringify(config));
+  const hub = await startReportHub(root);
+  try {
+    const page = (await hub.request('/status')).text;
+    const cell = id => new RegExp(`<tr data-source="${id}"><td>[^<]+</td><td>(.*?)</td>`).exec(page)?.[1];
+    assert.equal(cell('vanshNewGrad'), '<span class="badge badge-muted" data-badge="disabled">Disabled</span> <span class="muted" data-off-reason="role-type">· Role Type Not Selected</span>');
+    assert.equal(cell('vanshInternships'), '<span class="badge badge-muted" data-badge="disabled">Disabled</span> <span class="muted" data-off-reason="config">· Off in Config</span>');
+    assert.equal(cell('zapplyInternships'), '<span class="badge badge-good" data-badge="enabled">Enabled</span>');
+    assert.equal(cell('himalaya'), '<span class="badge badge-muted" data-badge="disabled">Disabled</span>', 'other sources keep the plain badge');
+  } finally {
+    await hub.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('doctor: a rolling list never counts against the class year', () => {
+  const config = { preferences: { graduationDate: '2027-05', roleTypes: ['internship', 'new_grad', 'entry_level'] }, sources: {} };
+  assert.deepEqual(seasonMismatches(config), [], 'the Jobright lists are rolling; every other list is 2027');
+  assert.ok(seasonMismatches({ ...config, preferences: { ...config.preferences, graduationDate: '2028-05' } }).every(item => !item.id.startsWith('jobright')));
 });

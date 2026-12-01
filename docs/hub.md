@@ -22,7 +22,8 @@ listens on this Mac only and makes no requests of its own.
 -  **Status** reads only `state/reports-index.json` and `state/status-summary.json` (the newest
   run's fields, written after each run and letter save), never a day payload. It shows the last and
   next run, the lock, the Hub card (recent Reports and Status page timings and the render cache), a
-  Sources table (every list and board with its last success, new postings, a Resume Polling button
+  Sources table (every list and board with its last success, new postings, why a list is off:
+  "Disabled · Role Type Not Selected" or "Disabled · Off in Config", a Resume Polling button
   and the next 30-day probe for boards that went dormant), seven days of warnings, and a Run Now
   button.
 -  **Settings** exposes the match threshold, accepted match levels, the engine and model, the XLSX

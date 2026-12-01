@@ -9,7 +9,9 @@ import { buildHtml, runDetailsView } from '../src/report.mjs';
 
 test('older configs migrate: scoring keeps its engine, model, and ladder; letters get codex / gpt-5.6-sol at medium and high with the Claude Opus step behind', () => {
   const owner = stageAssignments({ semanticMatching: { engine: 'claude_subscription' } });
-  assert.deepEqual(owner.scoring, { engine: 'claude', model: 'claude-fable-5-1', effort: null, fallback: ['claude-opus-5-5', 'gpt-5.6-sol'], source: 'config' }, 'the ladder, then Codex for a weekly account limit (on unless set off)');
+  assert.deepEqual(owner.scoring, { engine: 'claude', model: 'claude-opus-5-5', effort: null, fallback: ['gpt-5.6-sol'], source: 'config' }, 'the registry default (Opus since 2026-12-01) and the rest of the ladder after it, then Codex for a weekly account limit (on unless set off)');
+  const named = stageAssignments({ semanticMatching: { engine: 'claude', model: 'claude-fable-5-1' } });
+  assert.deepEqual(named.scoring.fallback, ['claude-opus-5-5', 'gpt-5.6-sol'], 'a config that names Fable keeps the old chain');
   assert.deepEqual({ ...owner.supplemental }, { ...owner.scoring, linked: 'scoring' });
   assert.deepEqual(owner.letterDraft, { engine: 'codex', model: 'gpt-5.6-sol', effort: 'medium', fallback: ['claude-opus-5-5'], source: 'default' });
   assert.deepEqual(owner.letterEditor, { engine: 'codex', model: 'gpt-5.6-sol', effort: 'high', fallback: ['claude-opus-5-5'], source: 'default' });
@@ -18,7 +20,8 @@ test('older configs migrate: scoring keeps its engine, model, and ladder; letter
   assert.deepEqual(stageAssignments({ semanticMatching: { engine: 'claude' }, models: { assignments: { prescreen: { engine: 'claude', model: 'sonnet' } } } }).prescreen, { engine: 'claude', model: 'claude-sonnet-5-5', effort: null, fallback: [], source: 'config' }, 'Settings can move it to Claude Sonnet');
   assert.deepEqual(stageChain(owner.letterDraft), [{ engine: 'codex', model: 'gpt-5.6-sol', effort: 'medium' }, { engine: 'claude', model: 'claude-opus-5-5', effort: null }]);
   // The Codex fallback can be switched off explicitly.
-  assert.deepEqual(stageAssignments({ semanticMatching: { engine: 'claude', quotaPolicy: { fallbackEngine: null } } }).scoring.fallback, ['claude-opus-5-5']);
+  assert.deepEqual(stageAssignments({ semanticMatching: { engine: 'claude', model: 'fable', quotaPolicy: { fallbackEngine: null } } }).scoring.fallback, ['claude-opus-5-5']);
+  assert.deepEqual(stageAssignments({ semanticMatching: { engine: 'claude', quotaPolicy: { fallbackEngine: null } } }).scoring.fallback, [], 'Opus is the last step of the default ladder');
   assert.equal(normalizeQuotaPolicy({}).fallbackEngine, 'codex');
   assert.equal(normalizeQuotaPolicy({ fallbackEngine: false }).fallbackEngine, null);
   // Scoring on Codex carries its effort and no Claude ladder.

@@ -193,6 +193,7 @@ export function buildConfig(example, answers) {
   config.coverLetter = {
     ...config.coverLetter,
     availability: { fullTimeFrom: monthAfter(answers.graduationDate), springTerm: false, mentionMasters: { internship: false, newGrad: false } },
+    rulesVersion: 'v2',
     businessRoleTrack: null,
     sampleTracks: answers.tracks.map(track => track.id),
   };

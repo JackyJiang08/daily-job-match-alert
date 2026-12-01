@@ -24,23 +24,29 @@ flowchart LR
   E --> F["Message<br/>recruiter notes"]
 ```
 
+## Requirements
+
+- macOS (the nightly run and the hub use launchd)
+- Node.js 20 or later
+- Claude Code or the Codex CLI, at least one installed and signed in
+- poppler for `pdftotext`: `brew install poppler`
+
 ## Quick Start
 
 ```bash
 git clone https://github.com/JackyJiang08/daily-job-match-alert.git \
   && cd daily-job-match-alert
 npm ci
-npm run setup
-npm run hub
-zsh scripts/install-launchd.sh 18 0
+npm run setup   # then answer Y to install the nightly run and the hub
 ```
 
 `npm run setup` asks about you, your roles, your resumes and sample letters,
-then writes `config.json` and your letter material; on macOS it offers to
-install the nightly run (the last line above) and the hub for you. It never
-overwrites a file and ends with a checklist. `npm run doctor` checks the rest.
-The built-in lists are mostly tech, data and product roles; for marketing,
-finance or sales, setup shows how to add web search.
+then writes `config.json` and your letter material. At the end it offers to
+install the nightly run and to keep the hub running in the background; say
+no and it prints the commands instead. It never overwrites a file and ends
+with a checklist. `npm run doctor` checks the rest. The built-in lists are
+mostly tech, data and product roles; for marketing, finance or sales, setup
+shows how to add web search.
 
 ## Make It Yours
 

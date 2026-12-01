@@ -54,10 +54,13 @@ kinds of role, and several resumes can aim at the same kind.
   setup leaves out "sales" and "account manager"; any other choice keeps the example's list.
 -  `preferences.prefilterExcludeOverrides`: Phrases that lift the manager and level exclusions;
   include your class year.
+-  `coverLetter.rulesVersion`: `v2` (recommended; the example and setup write it) or `v1` (basic).
+  Left out, v1.
 -  `coverLetter.businessRoleTrack`: The track business analyst, operations, product, project and
-  consulting roles take under the v2 letter rules; `null` for none. Default `data`.
--  `coverLetter.sampleTracks`: Track ids a sample letter can be tagged with. Default data, llm,
-  agent.
+  consulting roles take under the v2 letter rules; `null` for none (setup writes `null`). Left out,
+  `data`.
+-  `coverLetter.sampleTracks`: Track ids a sample letter can be tagged with (setup writes every
+  track). Left out, every track in `resumes.tracks`; the hub labels tracks from there too.
 -  `coverLetter.availability`: Full-time start, spring term, and where a master's plan may appear
   (v2 rules).
 -  `private/cover-letter/profile.json`: Name, phone, email, signature and the company short-name
@@ -102,7 +105,8 @@ the next model: if it answers, the limit was the first model's own and is rememb
 time the CLI gave; without one, until the weekly reset you can enter on the Claude card in Settings,
 or else for 24 hours, after which the next run asks the preferred model once more (no reset date is
 ever estimated or shown); only a second refusal counts as the account limit)
-(`quotaPolicy.modelLadder`, default Fable then Opus) with an info line such as "scored by opus:
+(`quotaPolicy.modelLadder`; the example and setup write Opus alone, and a config without the key
+walks Fable then Opus from wherever its model sits) with an info line such as "scored by opus:
 fable weekly limit" instead of a mismatch warning and no report banner when every posting was still
 reviewed (the step down is a Run Details line); an account-wide weekly limit defers every remaining
 posting, puts a banner on the report (with the reset time only when the CLI gave one), and can hand
@@ -130,10 +134,12 @@ installed binary. The CLI's own wording for every limit event, with paths and an
 identifiers removed, is kept in `state/quota-notices.json` and shown on the Quota card so the
 classification can be checked.
 
-The models themselves come from one registry (`models.catalog`, defaulting to ids checked against
+The models themselves come from one registry, `src/engines/catalog.mjs`, with ids checked against
 the installed CLIs: claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 for
 Claude; gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, and gpt-6-astra for Codex, with the
-reasoning efforts `codex debug models` lists). Claude calls pass the registry alias (`--model
+reasoning efforts `codex debug models` lists. `models.catalog` in config.json replaces it; the
+example leaves it out. The default Claude model is Opus 5.5 (Fable before 2026-12-01); a config
+that names its model keeps it. Claude calls pass the registry alias (`--model
 fable`), so the CLI picks the current release of that family; Codex models have no alias and get
 their full id, and so does Haiku 5.5 (its entry is pinned: Claude Code 2.1.292 still resolves
 `--model haiku` to claude-haiku-4-5, while `--model claude-haiku-5-5` answered as claude-haiku-5-5

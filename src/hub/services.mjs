@@ -755,10 +755,10 @@ export async function sourcesView(ctx, config, latest) {
   const counts = new Map((latest?.meta?.sourceCounts || []).map(item => [item.name, item]));
   const ranAt = latest?.meta?.completedAt || latest?.meta?.lastUpdatedAt || null;
   const rows = [];
-  for (const { id, name: label, enabled } of builtinSources(config)) {
+  for (const { id, name: label, enabled, offReason = null } of builtinSources(config)) {
     const stat = counts.get(label) || null;
     rows.push({
-      key: id, label, kind: 'builtin', enabled,
+      key: id, label, kind: 'builtin', enabled, offReason,
       lastSuccessAt: stat?.ok ? ranAt : null, newCount: stat ? Number(stat.count || 0) : null, jobCount: null,
       baselineCount: stat?.baseline ? Number(stat.jobCount || 0) : null, dormant: false, error: stat?.ok === false ? stat.error || 'failed' : null, skipped: stat?.skipped || null, consecutiveFailures: 0,
     });

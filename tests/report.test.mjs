@@ -236,7 +236,7 @@ test('writes the HTML plus warnings.txt only when there are warnings, and remove
   try {
     const warnings = [
       { stage: 'collector', source: 'SimplifyJobs New Grad', message: 'network unavailable' },
-      { stage: 'resume', source: 'Data resume', message: 'Data 简历曾被 iCloud 云端化，已自动取回', level: 'info' },
+      { stage: 'resume', source: 'Data resume', message: 'The Data resume was stored in iCloud only and was downloaded again', level: 'info' },
     ];
     const withWarnings = await writeReports([job], [job], { date, applicationDate: date, lookbackHours: 24, warnings }, outputDirectory);
     assert.deepEqual((await fs.readdir(runDirectory)).sort(), [`Daily Job Match Alert - ${date}.html`, WARNINGS_FILE_NAME]);
@@ -245,7 +245,7 @@ test('writes the HTML plus warnings.txt only when there are warnings, and remove
     assert.equal(text, [
       'Daily Job Match Alert — 2026-08-28 — 2 warnings',
       '[collector / SimplifyJobs New Grad] network unavailable',
-      '[resume / Data resume] info: Data 简历曾被 iCloud 云端化，已自动取回',
+      '[resume / Data resume] info: The Data resume was stored in iCloud only and was downloaded again',
       '',
     ].join('\n'));
     assert.equal(warningsFileText({ date, warnings: warnings.slice(0, 1) }), 'Daily Job Match Alert — 2026-08-28 — 1 warning\n[collector / SimplifyJobs New Grad] network unavailable\n');

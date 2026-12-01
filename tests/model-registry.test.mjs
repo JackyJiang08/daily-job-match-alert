@@ -40,7 +40,8 @@ test('the registry holds the ids checked against the installed CLIs, and older c
   assert.deepEqual(explicit[1].efforts, ['low', 'high']);
 
   // Configs written with aliases resolve to full ids everywhere a model is chosen.
-  assert.equal(resolveModel({ engine: 'claude_subscription' }), 'claude-fable-5-1');
+  assert.equal(resolveModel({ engine: 'claude_subscription' }), 'claude-opus-5-5', 'the registry default is Opus');
+  assert.equal(DEFAULT_CATALOG.filter(entry => entry.provider === 'anthropic' && entry.isDefault).map(entry => entry.id).join(), 'claude-opus-5-5');
   assert.equal(resolveModel({ engine: 'claude', model: 'opus' }), 'claude-opus-5-5');
   assert.equal(resolveModel({ engine: 'claude', models: { claude: 'claude-haiku-5-5-20251001' } }), 'claude-haiku-5-5', 'a dated id maps to its registry entry');
   assert.deepEqual(normalizeQuotaPolicy({ modelLadder: ['fable', 'opus'] }).modelLadder, ['claude-fable-5-1', 'claude-opus-5-5']);

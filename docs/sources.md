@@ -9,10 +9,10 @@ has its own switch under `sources` in config.json.
   GitHub repository, fetched raw once per night. Basis: Public repositories maintained for exactly
   this purpose; postings link to employer sites. Status: Enabled by default.
 -  **Jobright lists (Data Analysis and Software Engineer, internship and new grad)**: How it is
-  read: Raw README of the `jobright-ai/2026-*` repositories (the organization names its current
-  cycle by graduation year; there is no ML & AI list). Basis: Public repositories updated daily;
-  each row links to a posting page with structured JobPosting data. Status: Enabled by default
-  (`sources.githubLists.lists.jobright*`).
+  read: Raw README of the `jobright-ai/2026-*` repositories (rolling lists: the year in the name is
+  when each was opened, and they carry postings from the current day; there is no ML & AI list).
+  Basis: Public repositories updated daily; each row links to a posting page with structured
+  JobPosting data. Status: Enabled by default (`sources.githubLists.lists.jobright*`).
 -  **vanshb03 Summer 2027 Internships and New Grad 2027**: How it is read: Raw README, `dev` branch.
   Basis: Public repositories, last pushed within 30 days of 2026-09-18; rows link straight to
   employer ATS pages. Status: Enabled by default (`sources.githubLists.lists.vansh*`).
@@ -113,7 +113,8 @@ dropped (`debug.searchDuplicates` in the run summary).
 **First poll is a baseline.** The first time a board is polled, postings older than the lookback
 window are recorded as already seen and the in-window ones are scored; the counts are disclosed as
 an info line in `warnings.txt` and under Run Details. Every night only postings posted or updated
-inside the window are scored. Each board is polled at most once per night, requests share
+inside the window are scored. Each board is polled at most once per night (with conditional
+requests, ETag or If-Modified-Since, where the API supports them), requests share
 `network.concurrency` and `network.userAgent`, a failing board only produces a warning, a board with
 no new posting for 30 days is marked quiet and polled weekly until something new appears, and a
 board that fails seven nights in a row is marked dormant and skipped. Every 30 days (counted from
@@ -146,14 +147,15 @@ so on.
 ## Coverage
 
 The built-in lists are mostly technical. What each one carries (from its repository description and
-README sections, checked 2026-12-01), the level it lists, and the class year in its name:
+README sections, checked 2026-12-01), the level it lists, and the class year in its name. A rolling
+list keeps adding the day's postings whatever its name says, so no class year applies to it:
 
 | Source | Roles | Level | Year |
 | --- | --- | --- | --- |
 | SimplifyJobs Internships | software, data, AI/ML, quant, product, hardware | intern | 2027 (URL) |
 | SimplifyJobs New Grad | software, data, AI/ML, quant, product, hardware | new grad | none |
-| Jobright Data Analysis (two lists) | data | intern, new grad | 2026 |
-| Jobright Software Engineer (two lists) | software | intern, new grad | 2026 |
+| Jobright Data Analysis (two lists) | data | intern, new grad | rolling |
+| Jobright Software Engineer (two lists) | software | intern, new grad | rolling |
 | vanshb03 Summer 2027 Internships | software, quant, product | intern | 2027 |
 | vanshb03 New Grad 2027 | software, quant, product | new grad | 2027 |
 | Zapply Internships 2027 | software, data, AI/ML, hardware, product, business | intern | 2027 |
@@ -182,6 +184,8 @@ explains how to turn on Search Discovery (a Brave or Tavily key in `private/sear
 a role in `preferences.targetRoleFamilies` that no running source covers while Search Discovery is
 off, and a running list whose year does not fit `preferences.graduationDate`: a new-grad list for
 another class, or a summer internship after graduation (unless `preferences.plannedProgram` is set).
+Rolling lists and lists without a year are never flagged. On Status, a list that is off says why:
+"Disabled · Role Type Not Selected" or "Disabled · Off in Config".
 
 **When the class year changes.** Each fall the lists for the next class appear (for example
 New-Grad-2028 and Summer2028-Internships). Then:
@@ -218,3 +222,7 @@ Daily Job Match Alert consumes the public lists maintained by
 [SimplifyJobs](https://github.com/SimplifyJobs), the public job-board APIs of Greenhouse, Lever, and
 Ashby, and pairs with [santifer/career-ops](https://github.com/santifer/career-ops). Those projects
 and companies are independent and keep their own licenses and trademarks.
+
+API references: [Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html),
+[Lever Postings API](https://github.com/lever/postings-api),
+[Ashby Job Posting API](https://developers.ashbyhq.com/reference/jobpostingapi).

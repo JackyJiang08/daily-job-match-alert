@@ -40,7 +40,8 @@ Doe.
 ## Rules
 
 -  **Letter rules** (Settings → Cover Letters → Letter Rules): `coverLetter.rulesVersion` chooses
-  the letter rules. v1 (the default) keeps the rules from before 2026-11-08; v2 adds the
+  the letter rules: "v1 (Basic)" or "v2 (Recommended)". The example config and `npm run setup`
+  write v2; a config without the key stays on v1 (the original rules). v2 adds the
   availability window (`coverLetter.availability`: no term before the full-time date unless a spring
   term is allowed, and the master's plan only where enabled), the opening style (`openingStyle`), a
   candid paragraph for at most three core gaps, number and scenario checks against the selected

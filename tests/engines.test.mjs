@@ -39,13 +39,13 @@ test('both engines expose the same interface and the registry normalizes ids and
   assert.equal(normalizeEngineId('codex_subscription'), null);
   assert.equal(normalizeEngineId('openai_api'), null);
   assert.throws(() => createEngine('codex_subscription'), /Unsupported semanticMatching.engine: codex_subscription/);
-  assert.equal(resolveModel({}), 'claude-fable-5-1', 'the registry default, as a full id');
+  assert.equal(resolveModel({}), 'claude-opus-5-5', 'the registry default (Opus since 2026-12-01), as a full id');
   assert.equal(resolveModel({ engine: 'codex' }), 'gpt-5.6-sol');
   assert.equal(resolveModel({ engine: 'codex', model: 'fable' }), 'gpt-5.6-sol', 'the legacy single model only ever named Claude aliases');
   assert.equal(resolveModel({ engine: 'codex', models: { codex: 'gpt-5.5' } }), 'gpt-5.5');
   assert.equal(resolveModel({ engine: 'claude', model: 'opus', models: { claude: 'sonnet' } }), 'claude-sonnet-5-5', 'an alias resolves to its registry id');
   assert.equal(resolveModel({ engine: 'claude', models: { claude: 'my-custom-model' } }), 'my-custom-model', 'a name outside the registry passes through');
-  assert.equal(createEngine('claude').model, 'claude-fable-5-1');
+  assert.equal(createEngine('claude').model, 'claude-opus-5-5');
   assert.equal(createEngine('codex').model, 'gpt-5.6-sol');
   assert.equal(createEngine('claude', { model: 'fable' }).model, 'claude-fable-5-1', 'the engine passes the full id to the CLI');
   assert.equal(createEngine('claude', { model: 'fable' }).modelMatches('claude-fable-5-1'), true);

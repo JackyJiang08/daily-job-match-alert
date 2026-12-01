@@ -8,13 +8,14 @@
 // Coverage (2026-12-01, from each repository's description and README sections): domains are the kinds of
 // role a list carries (software, data, AI/ML, product, quant, hardware, security, business), roleType the
 // level it lists, and season the graduating class or internship summer its name carries (null for a list
-// with no year). A list switches on by itself only when its roleType is one of preferences.roleTypes (a
+// with no year). Jobright's four lists are 'rolling' (2026-12-01): the repositories keep the year they were
+// opened in their names but carry postings from the current day, so their year is no class. A list switches on by itself only when its roleType is one of preferences.roleTypes (a
 // new_grad list also serves entry_level); an enabled flag written under sources.githubLists.lists wins.
 export const GITHUB_LISTS = [
-  { id: 'jobrightDataAnalysisInternship', name: 'Jobright Data Analysis Internships', repo: 'jobright-ai/2026-Data-Analysis-Internship', branch: 'master', format: 'jobright', roleType: 'internship', domains: ['data'], season: '2026' },
-  { id: 'jobrightDataAnalysisNewGrad', name: 'Jobright Data Analysis New Grad', repo: 'jobright-ai/2026-Data-Analysis-New-Grad', branch: 'master', format: 'jobright', roleType: 'new_grad', domains: ['data'], season: '2026' },
-  { id: 'jobrightSoftwareEngineerInternship', name: 'Jobright Software Engineer Internships', repo: 'jobright-ai/2026-Software-Engineer-Internship', branch: 'master', format: 'jobright', roleType: 'internship', domains: ['software'], season: '2026' },
-  { id: 'jobrightSoftwareEngineerNewGrad', name: 'Jobright Software Engineer New Grad', repo: 'jobright-ai/2026-Software-Engineer-New-Grad', branch: 'master', format: 'jobright', roleType: 'new_grad', domains: ['software'], season: '2026' },
+  { id: 'jobrightDataAnalysisInternship', name: 'Jobright Data Analysis Internships', repo: 'jobright-ai/2026-Data-Analysis-Internship', branch: 'master', format: 'jobright', roleType: 'internship', domains: ['data'], season: 'rolling' },
+  { id: 'jobrightDataAnalysisNewGrad', name: 'Jobright Data Analysis New Grad', repo: 'jobright-ai/2026-Data-Analysis-New-Grad', branch: 'master', format: 'jobright', roleType: 'new_grad', domains: ['data'], season: 'rolling' },
+  { id: 'jobrightSoftwareEngineerInternship', name: 'Jobright Software Engineer Internships', repo: 'jobright-ai/2026-Software-Engineer-Internship', branch: 'master', format: 'jobright', roleType: 'internship', domains: ['software'], season: 'rolling' },
+  { id: 'jobrightSoftwareEngineerNewGrad', name: 'Jobright Software Engineer New Grad', repo: 'jobright-ai/2026-Software-Engineer-New-Grad', branch: 'master', format: 'jobright', roleType: 'new_grad', domains: ['software'], season: 'rolling' },
   { id: 'vanshInternships', name: 'vanshb03 Summer 2027 Internships', repo: 'vanshb03/Summer2027-Internships', branch: 'dev', format: 'vansh', roleType: 'internship', domains: ['software', 'quant', 'product'], season: '2027' },
   { id: 'vanshNewGrad', name: 'vanshb03 New Grad 2027', repo: 'vanshb03/New-Grad-2027', branch: 'dev', format: 'vansh', roleType: 'new_grad', domains: ['software', 'quant', 'product'], season: '2027' },
   { id: 'zapplyInternships', name: 'Zapply Internships 2027', repo: 'zapplyjobs/Internships-2027', branch: 'main', format: 'zapply', roleType: 'internship', domains: ['software', 'data', 'AI/ML', 'hardware', 'product', 'business'], season: '2027' },
@@ -63,7 +64,7 @@ export function githubLists(config) {
     const override = overrides[list.id] && typeof overrides[list.id] === 'object' ? overrides[list.id] : {};
     const own = typeof override.enabled === 'boolean' ? override.enabled : null;
     const offForRoleType = own === null && !wantsRoleType(config, list.roleType);
-    return { ...list, url: override.url || rawUrl(list), season: (override.url && seasonFromUrl(override.url)) || list.season, enabled: groupEnabled && (own ?? !offForRoleType), offForRoleType: groupEnabled && offForRoleType };
+    return { ...list, url: override.url || rawUrl(list), season: list.season === 'rolling' ? 'rolling' : (override.url && seasonFromUrl(override.url)) || list.season, enabled: groupEnabled && (own ?? !offForRoleType), offForRoleType: groupEnabled && offForRoleType };
   });
 }
 
@@ -75,12 +76,13 @@ export function simplifyLists(config) {
   });
 }
 
-// Every built-in source with its display name and enabled state, in the order the pipeline runs them.
+// Every built-in source with its display name and enabled state, in the order the pipeline runs them. A list
+// that is off carries offReason: 'role-type' (its level is not in preferences.roleTypes) or 'config'.
 export function builtinSources(config) {
   const sources = config?.sources || {};
   return [
-    ...simplifyLists(config).map(list => ({ id: list.id, name: list.name, enabled: list.enabled })),
-    ...githubLists(config).map(list => ({ id: list.id, name: list.name, enabled: list.enabled })),
+    ...simplifyLists(config).map(list => ({ id: list.id, name: list.name, enabled: list.enabled, offReason: list.enabled ? null : 'config' })),
+    ...githubLists(config).map(list => ({ id: list.id, name: list.name, enabled: list.enabled, offReason: list.enabled ? null : list.offForRoleType ? 'role-type' : 'config' })),
     { id: 'hackerNewsHiring', name: HACKER_NEWS_SOURCE, enabled: sources.hackerNewsHiring?.enabled !== false },
     { id: 'remoteOk', name: REMOTEOK_SOURCE, enabled: sources.remoteOk?.enabled !== false },
     { id: 'searchDiscovery', name: SEARCH_SOURCE_NAME, enabled: sources.searchDiscovery?.enabled === true },

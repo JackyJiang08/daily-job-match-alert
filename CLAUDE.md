@@ -760,15 +760,18 @@ disabled; do not expand them unless a task says so.
   Roles (/settings?tab=pipeline#role-scope), Run Now (/status#run-card); routes.mjs onboardingState() marks
   done steps. Any report date hides it.
 - Docs: README.md is ≤120 lines and ≤80 chars a line (badges, link definitions exempt), sections fixed (title,
-  one sentence, CI + License + Node + macOS badges, How It Works mermaid, Quick Start ≤5 commands, Make It Yours
+  one sentence, CI + License + Node + macOS badges, How It Works mermaid, Requirements (4 lines: macOS, Node.js 20+,
+  a signed-in Claude Code or Codex CLI, poppler), Quick Start (git clone, npm ci, npm run setup with the install
+  hint; no install-launchd line, setup offers it), Make It Yours
   3 rows, What You Get ≤5, Privacy 3, Docs = exactly the seven docs/ links). No screenshot and no docs/images/
   (removed 2026-11-19). The clone command uses the real repository URL
   (https://github.com/JackyJiang08/daily-job-match-alert.git, with "\ && cd" on a continuation line to stay
-  under 80) in README, VERIFICATION.md and SETUP.zh-CN.md; the public repo URL and CI badge are not treated as
+  under 80) in README and docs/verification.md; the public repo URL and CI badge are not treated as
   personal. Detail lives in docs/{pipeline,sources,hub,cover-letters,outreach,configuration,troubleshooting}.md
   (≤100 chars a line, ≤3-line summary under the title). tests/docs.test.mjs checks widths, sections, personal
   words (author and account read from package.json; the repo URL and CI badge are allowed), and every relative
-  link. SETUP.zh-CN.md follows npm run setup.
+  link. docs/verification.md (the maintainer's release checklist, not linked from the README) follows the same
+  doc rules. SETUP.zh-CN.md and the root VERIFICATION.md were removed 2026-12-01; do not recreate or sync them.
 
 ## Corner shapes (2026-11-19, src/report-theme.mjs)
 - Tokens: RADIUS_TOKENS (inside REPORT_TOKENS) --r-xs 6 / --r-sm 10 / --r-md 14 / --r-lg 20 / --r-xl 28, each
@@ -1074,7 +1077,7 @@ disabled; do not expand them unless a task says so.
 
 ## Source coverage (2026-12-01, src/collectors/coverage.mjs)
 - GITHUB_LISTS entries carry domains (software, data, AI/ML, product, quant, hardware, security, business), roleType and
-  season (year in the repo name; Jobright's are 2026). SIMPLIFY_LISTS holds the two Simplify lists' domains; their
+  season (year in the repo name; Jobright's four are 'rolling', see below). SIMPLIFY_LISTS holds the two Simplify lists' domains; their
   season comes from the configured URL (seasonFromUrl; New-Grad-Positions has none). An overridden list url also sets
   the season from its year.
 - githubLists(config): a list with no boolean enabled under sources.githubLists.lists.<id> runs only when wantsRoleType
@@ -1092,3 +1095,34 @@ disabled; do not expand them unless a task says so.
 - doctor: sourceChecks(config) adds "List seasons" and "Role coverage" (targetRoleFamilies vs running sources unless
   searchDiscovery.enabled), both not required.
 - docs/sources.md "Coverage": the table and the yearly roll-over steps.
+
+## New-user cleanup (2026-12-01)
+- SETUP.zh-CN.md deleted (facts not in docs/ were merged: API reference links in docs/sources.md, conditional
+  requests in its board polling paragraph). VERIFICATION.md rewritten as docs/verification.md (maintainer checklist:
+  xlsx = 9 fixed headers + one per track with Freshness and no Why It Matches; chaos 16 scenarios). Neither old file
+  is linked or synced; tests/docs.test.mjs checks they stay gone and holds docs/verification.md to the doc rules
+  (MAINTAINER_DOCS, not in the README's Docs list).
+- No Chinese left in tracked files: the zsh guards of install-launchd.sh / install-hub-launchd.sh, the iCloud
+  messages in src/resume-sync.mjs (cloudRecoveryFailureMessage, cloudRecoveredMessage) and the Run Now confirm
+  ("Run the full pipeline now? It uses your subscription usage, and the results merge into the report for today.",
+  no apostrophes because it sits in a single-quoted string inside the page script). shapes.test SCRIPT_CHANGES maps
+  the new confirm back to the old one for the script-hash check.
+- Letter Rules: options "v1 (Basic)" / "v2 (Recommended)". config.example.json and buildConfig write rulesVersion
+  "v2"; normalizeAvailability still defaults to v1, so an owner config without the key does not switch.
+- TRACK_LABELS (letter-views) is a legacy fallback only: configTrackLabels(config) labels the Letters list, the
+  letter panel's sample line, and sampleTrackLabels (no coverLetter.sampleTracks → every resumes.tracks entry;
+  TRACK_LABELS only for the legacy layout). DEFAULT_TRACK_LABELS (resume-tracks) only fills a missing label.
+- config.example.json: one track { id main, label Main Resume }, sampleTracks ["main"], businessRoleTrack null,
+  outreach.peopleSearch { enabled, monthlyCap } (searchCandidates gone; people.mjs still reads it), models.catalog
+  removed (the code registry applies; the copy had Haiku 4.5 and no weights), notes rewritten without dates.
+- DEFAULT_CATALOG: isDefault moved from Fable to Opus. DEFAULT_LADDER_ALIASES stays fable, opus, so a config that
+  names no model now scores on Opus with only Codex behind it; configs that name their model (the owner's) resolve
+  exactly as before (checked with resolveModel / stageAssignments / planAdjustedConfig for pro, max).
+- package.json overrides glob ^14.0.7 (GHSA-qxr8-q827-836c, fixed after 14.0.5); npm audit 0; xlsx parts unchanged.
+- README: Requirements section (4 lines) before Quick Start; Quick Start is git clone, npm ci, npm run setup with
+  the install hint.
+- Jobright lists: season 'rolling' (their names keep the opening year; a posting from the day it ran appeared in
+  the "Jobright Data Analysis New Grad" list). seasonMismatches only checks four-digit seasons; an overridden url
+  does not turn a rolling list into a dated one.
+- Status Sources: builtinSources gives lists offReason 'role-type' or 'config'; sourceRow renders "Disabled" plus
+  span.muted[data-off-reason] "· Role Type Not Selected" / "· Off in Config". Other sources keep the plain badge.

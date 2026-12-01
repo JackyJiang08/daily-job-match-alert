@@ -11,15 +11,24 @@ import { SCORING_EVIDENCE_NOTE } from '../cover-letter/checks.mjs';
 import { DA_TRACK_ID, DA_TRACK_LABEL } from './letters.mjs';
 import { LETTER_CLOSING, letterPlainText, salutationFor } from '../cover-letter/plain-text.mjs';
 
+// The labels of the three tracks the project started with. Only a fallback for data written before
+// resumes.tracks carried labels (the legacy resumes layout, older letters and samples tagged with these ids);
+// every other label comes from resumes.tracks.
 export const TRACK_LABELS = { data: 'Data', llm: 'LLM', agent: 'AI Agent' };
 
+// id → label from resumes.tracks, or {} for the legacy layout.
+export function configTrackLabels(config = {}) {
+  const tracks = Array.isArray(config?.resumes?.tracks) ? config.resumes.tracks : [];
+  return Object.fromEntries(tracks.filter(track => track?.id).map(track => [String(track.id).toLowerCase(), String(track.label || track.id)]));
+}
+
 // The tracks a sample letter can be tagged with: config.coverLetter.sampleTracks (track ids, labelled from
-// resumes.tracks), or TRACK_LABELS when the key is absent.
+// resumes.tracks); without the key, every track in resumes.tracks; TRACK_LABELS only for the legacy layout.
 export function sampleTrackLabels(config = {}) {
   const ids = config?.coverLetter?.sampleTracks;
-  if (!Array.isArray(ids)) return TRACK_LABELS;
-  const labels = new Map((config?.resumes?.tracks || []).map(track => [String(track.id).toLowerCase(), track.label]));
-  return Object.fromEntries(ids.map(id => String(id || '').trim().toLowerCase()).filter(Boolean).map(id => [id, labels.get(id) || id]));
+  const labels = configTrackLabels(config);
+  if (!Array.isArray(ids)) return Object.keys(labels).length ? labels : TRACK_LABELS;
+  return Object.fromEntries(ids.map(id => String(id || '').trim().toLowerCase()).filter(Boolean).map(id => [id, labels[id] || id]));
 }
 
 export const MAX_SAMPLE_COUNT = 10;
@@ -66,8 +75,8 @@ function readable(value, timeZone) {
   return value ? htmlEscape(formatLocalDateTime(value, timeZone)) : '—';
 }
 
-function trackBadge(track) {
-  const label = trackLabelOf(track);
+function trackBadge(track, labels = TRACK_LABELS) {
+  const label = trackLabelOf(track, labels);
   return label ? `<span class="badge" data-track-badge="${htmlEscape(String(track).toLowerCase())}">${htmlEscape(label)}</span>` : '';
 }
 
@@ -113,7 +122,7 @@ function sampleRows(samples, timeZone, labels = TRACK_LABELS) {
     </tr>`).join('')}</table></div>`;
 }
 
-// Settings → Cover Letters "Letter Rules": which rule set writes letters (v1, the rules before 2026-11-08, or v2),
+// Settings → Cover Letters "Letter Rules": which rule set writes letters (v1 Basic or v2 Recommended),
 // the opening style, and the availability window the v2 prompts and checks use.
 export function letterRulesSettingsCard(rules = {}) {
   const availability = rules.availability || {};
@@ -121,7 +130,7 @@ export function letterRulesSettingsCard(rules = {}) {
   const check = (name, on, label) => `<label class="check"><input type="checkbox" name="${name}"${on ? ' checked' : ''}> ${label}</label>`;
   return `<article class="card" id="letter-rules"><h2>Letter Rules</h2>
     <form method="post" action="/settings/letter-rules">
-      <label class="field"><span>Rules Version (v2: availability, candid paragraph for core gaps, number and scenario checks, no B5 fallback)</span><select name="rulesVersion" class="control-input">${option('v1', 'v1 (Before November 8, 2026)', rules.rulesVersion)}${option('v2', 'v2', rules.rulesVersion)}</select></label>
+      <label class="field"><span>Rules Version (v2: availability, candid paragraph for core gaps, number and scenario checks, no B5 fallback)</span><select name="rulesVersion" class="control-input">${option('v1', 'v1 (Basic)', rules.rulesVersion)}${option('v2', 'v2 (Recommended)', rules.rulesVersion)}</select></label>
       <label class="field"><span>Opening Style</span><select name="openingStyle" class="control-input">${option('limit-writing-to', 'Limit "I am writing to" (at most 30 percent of the last 7 days)', rules.openingStyle)}${option('ban-writing-to', 'Ban "I am writing to"', rules.openingStyle)}</select></label>
       <label class="field"><span>Available Full Time From (Month and Year)</span><input type="text" name="fullTimeFrom" class="control-input" value="${htmlEscape(availability.fullTimeFrom || '')}" placeholder="June 2027" required></label>
       <div class="field">${check('springTerm', availability.springTerm, 'A Spring Term Is Possible')}${check('mastersInternship', availability.mentionMasters?.internship !== false, "Mention the Master's Plan in Internship Letters")}${check('mastersNewGrad', availability.mentionMasters?.newGrad === true, "Mention the Master's Plan in New Grad Letters")}</div>
@@ -207,14 +216,14 @@ export const SAMPLE_TRACK_SCRIPT = `
 // Each row ends with Open CoverLetter, Download CoverLetter and Edit Letter (the editor panel at
 // /letters/<date>/<folder>/edit; its only entry point, the report cards do not link it).
 
-export function lettersPage({ letters, timeZone = 'America/Chicago' }) {
+export function lettersPage({ letters, timeZone = 'America/Chicago', trackLabels = TRACK_LABELS }) {
   const sorted = [...letters].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
   const rows = sorted.length
     ? `<div class="table-wrap"><table class="plain letters-table"><tr><th>Date</th><th>Company</th><th>Role</th><th>Track</th><th>Engine</th><th>Pages</th><th>Generated</th><th>Notes</th><th>File</th><th>Actions</th></tr>${sorted.map(letter => `<tr>
       <td class="nowrap">${htmlEscape(letter.date)}</td>
       <td><a href="/letters/${letter.date}/${letter.slug}">${htmlEscape(letter.company)}</a>${looksLikeEntityCode(letter.company) ? ' <span class="badge badge-warn" data-badge="company-suspect" title="The salutation may not name the employer; open the letter and use Rename Company">Check Company Name</span>' : ''}</td>
       <td>${htmlEscape(letter.jobTitle || '')}</td>
-      <td>${trackBadge(letter.track) || htmlEscape(letter.trackLabel || '')}</td>
+      <td>${trackBadge(letter.track, trackLabels) || htmlEscape(letter.trackLabel || '')}</td>
       <td class="nowrap">${htmlEscape(letter.engine || '')}${letter.model ? `<br><span class="mono">${htmlEscape(letter.model)}</span>` : ''}</td>
       <td>${letter.pdf ? `${letter.pdf.pages}${letter.pdf.layout && letter.pdf.layout !== 'letter-1in' ? ' <span class="badge badge-warn" data-badge="layout">Reduced Layout</span>' : ''}` : '—'}</td>
       <td>${readable(letter.createdAt || letter.savedAt, timeZone)}</td>
@@ -239,9 +248,9 @@ function countsLine(record) {
   return `${words} words · ${(record.paragraphs || []).length} paragraphs${pages}`;
 }
 
-function footLine(record, engineLabel) {
+function footLine(record, engineLabel, labels = TRACK_LABELS) {
   if (!record) return `Engine: ${engineLabel}`;
-  const samples = (record.samplesUsed || []).map(sample => `${sample.name}${sample.track ? ` (${trackLabelOf(sample.track)})` : ''}`).join(', ');
+  const samples = (record.samplesUsed || []).map(sample => `${sample.name}${sample.track ? ` (${trackLabelOf(sample.track, labels)})` : ''}`).join(', ');
   return `${samples ? `Samples used: ${samples} · ` : 'No samples used · '}${passLine(record)}${record.pdf ? ` · PDF via ${record.pdf.renderer}` : ''}`;
 }
 
@@ -310,7 +319,7 @@ export function letterPanel({ date, jobId, job, tracks, selectedTrack, company, 
     <div id="paragraphs">${paragraphEditor(paragraphs)}</div>
     <ul class="issues" id="letter-issues">${issues}</ul>
     <details class="notes" id="editor-notes" open${notes ? '' : ' hidden'}><summary>Check Before Sending</summary><ul class="issues" id="editor-notes-list">${notes}</ul><p class="row"><button class="btn secondary" id="clear-review" type="button"${existing?.slug && !record?.reviewClearedAt ? '' : ' hidden'}>Mark Details Checked</button><span class="letter-status" id="review-status">${record?.reviewClearedAt ? 'Details marked as checked.' : ''}</span></p></details>
-    <p class="letter-foot" id="letter-foot">${htmlEscape(footLine(record, engineLabel))}</p>
+    <p class="letter-foot" id="letter-foot">${htmlEscape(footLine(record, engineLabel, { ...TRACK_LABELS, ...Object.fromEntries((tracks || []).map(track => [String(track.id).toLowerCase(), track.label || track.id])) }))}</p>
     <ul class="letter-foot foot-notes" id="letter-info-notes"${infoNotes ? '' : ' hidden'}>${infoNotes}</ul>
   </article>`;
 }

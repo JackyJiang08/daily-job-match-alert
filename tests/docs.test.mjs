@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = file => fs.readFile(path.join(ROOT, file), 'utf8');
 const DOCS = ['pipeline', 'sources', 'hub', 'cover-letters', 'outreach', 'configuration', 'troubleshooting'].map(name => `docs/${name}.md`);
+// The maintainer's release checklist: held to the same rules as the docs, but not linked from the README.
+const MAINTAINER_DOCS = ['docs/verification.md'];
 // What would identify the owner, read from package.json at run time (so no test spells it out): the words of
 // the author's name, the GitHub account in the repository URL, an email address, and a home-folder path.
 async function personalPattern() {
@@ -37,7 +39,7 @@ test('README: title, one sentence, the badges (CI among them), no screenshot, an
   assert.match(text, /\[!\[CI\]\(https:\/\/github\.com\/[^)]+\/actions\/workflows\/ci\.yml\/badge\.svg\)\]/);
   assert.doesNotMatch(text, /!\[[^\]]*\]\((?!https:\/\/(img\.shields\.io|github\.com\/[^)]+\/badge\.svg))/, 'no screenshot or other image');
   const headings = [...text.matchAll(/^## (.+)$/gm)].map(match => match[1]);
-  assert.deepEqual(headings, ['How It Works', 'Quick Start', 'Make It Yours', 'What You Get', 'Privacy', 'Docs']);
+  assert.deepEqual(headings, ['How It Works', 'Requirements', 'Quick Start', 'Make It Yours', 'What You Get', 'Privacy', 'Docs']);
   const section = name => text.split(`## ${name}\n`)[1].split('\n## ')[0];
   const flow = section('How It Works');
   assert.match(flow, /```mermaid\nflowchart LR\n/);
@@ -46,7 +48,13 @@ test('README: title, one sentence, the badges (CI among them), no screenshot, an
   for (const [, words] of nodes) assert.ok(words.split(/\s+/).length <= 3, words);
   const commands = section('Quick Start').split('```bash\n')[1].split('```')[0].trim().replace(/ \\\n\s*/g, ' ').split('\n');
   assert.ok(commands.length <= 5);
-  assert.deepEqual(commands.map(command => command.split(' ').slice(0, 2).join(' ')), ['git clone', 'npm ci', 'npm run', 'npm run', 'zsh scripts/install-launchd.sh']);
+  assert.equal(commands.length, 3);
+  assert.equal(commands[1], 'npm ci');
+  assert.match(commands[2], /^npm run setup\s+# .*nightly run.*hub/, 'the last line is setup with the install hint');
+  assert.doesNotMatch(section('Quick Start'), /install-launchd/, 'setup offers the installers');
+  const requirements = section('Requirements').split('\n').filter(line => line.startsWith('- '));
+  assert.equal(requirements.length, 4);
+  for (const [index, word] of ['macOS', 'Node.js 20', 'Claude Code or the Codex CLI', 'brew install poppler'].entries()) assert.ok(requirements[index].includes(word), word);
   assert.match(commands[0], /^git clone https:\/\/github\.com\/[^ ]+\.git && cd daily-job-match-alert$/);
   const rows = section('Make It Yours').split('\n').filter(line => line.startsWith('|')).slice(2).map(line => line.split('|')[1].trim());
   assert.deepEqual(rows, ['Resumes', 'Roles', 'Schedule']);
@@ -56,10 +64,10 @@ test('README: title, one sentence, the badges (CI among them), no screenshot, an
   assert.deepEqual(links, DOCS, 'the Docs list is exactly the seven docs');
 });
 
-test('no personal details in the README, docs/, the setup guide, the checklist, or the playbook example', async () => {
+test('no personal details in the README, docs/ (with the verification checklist), or the playbook example', async () => {
   const PERSONAL = await personalPattern();
   assert.ok(PERSONAL.source.split('|').length >= 3, 'the pattern names the author and the account');
-  for (const file of ['README.md', ...DOCS, 'SETUP.zh-CN.md', 'VERIFICATION.md', 'CONTRIBUTING.md', 'SECURITY.md', 'cover-letter/playbook.example.md', 'config.example.json']) {
+  for (const file of ['README.md', ...DOCS, ...MAINTAINER_DOCS, 'CONTRIBUTING.md', 'SECURITY.md', 'cover-letter/playbook.example.md', 'config.example.json']) {
     // The public repository URL (clone commands, the CI badge) is allowed; anything else naming the owner is not.
     const allowed = line => line.replace(/https:\/\/github\.com\/[^/\s)]+\/daily-job-match-alert(\.git|\/actions\/workflows\/ci\.yml(\/badge\.svg)?)?/g, '');
     const hit = (await read(file)).split('\n').map((line, index) => [index + 1, line]).filter(([, line]) => PERSONAL.test(allowed(line)));
@@ -68,7 +76,7 @@ test('no personal details in the README, docs/, the setup guide, the checklist, 
 });
 
 test('docs/: lines of at most 100 characters and a summary of at most three lines under the title', async () => {
-  for (const file of DOCS) {
+  for (const file of [...DOCS, ...MAINTAINER_DOCS]) {
     const lines = (await read(file)).split('\n');
     assert.match(lines[0], /^# \S/, `${file} title`);
     assert.equal(lines[1], '', file);
@@ -81,7 +89,7 @@ test('docs/: lines of at most 100 characters and a summary of at most three line
 });
 
 async function markdownFiles() {
-  const files = ['README.md', 'SETUP.zh-CN.md', 'VERIFICATION.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CLAUDE.md', ...DOCS, 'cover-letter/playbook.example.md'];
+  const files = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CLAUDE.md', ...DOCS, ...MAINTAINER_DOCS, 'cover-letter/playbook.example.md'];
   return files;
 }
 
@@ -97,4 +105,9 @@ test('every relative link and image in the Markdown files resolves to a file in 
   }
   assert.deepEqual(broken, []);
   assert.equal(await fs.stat(path.join(ROOT, 'docs/images')).then(() => true, () => false), false, 'no image folder');
+});
+
+test('the old Chinese setup guide and the root checklist are gone, and no Markdown file links them', async () => {
+  for (const file of ['SETUP.zh-CN.md', 'VERIFICATION.md']) assert.equal(await fs.stat(path.join(ROOT, file)).then(() => true, () => false), false, file);
+  for (const file of await markdownFiles()) assert.doesNotMatch(await read(file), /\]\((?:\.\.\/)?(?:SETUP\.zh-CN|VERIFICATION)\.md/, file);
 });

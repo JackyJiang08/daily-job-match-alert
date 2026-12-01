@@ -127,8 +127,8 @@ test('an evicted PDF is downloaded with brctl, re-read after polling, and disclo
     assert.deepEqual(sleeps, [2000, 2000, 2000], 'polls every 2 seconds until the read succeeds');
     assert.equal(result.warnings.length, 1);
     assert.deepEqual(warnings, result.warnings, 'the same notice is pushed to the caller-supplied sink');
-    assert.deepEqual(warnings[0], { stage: 'resume', source: 'Data resume', message: 'Data 简历曾被 iCloud 云端化，已自动取回', level: 'info' });
-    assert.equal(warningText(warnings[0]), '[resume / Data resume] info: Data 简历曾被 iCloud 云端化，已自动取回');
+    assert.deepEqual(warnings[0], { stage: 'resume', source: 'Data resume', message: 'The Data resume was stored in iCloud only and was downloaded again', level: 'info' });
+    assert.equal(warningText(warnings[0]), '[resume / Data resume] info: The Data resume was stored in iCloud only and was downloaded again');
     assert.deepEqual(pdfCalls, [sources.data, sources.llm], 'extraction still ran on the recovered file');
     const state = JSON.parse(await fs.readFile(path.join(root, 'state', 'resume-sources.json'), 'utf8'));
     assert.equal(state.sources.data.sourcePath, sources.data);
@@ -169,7 +169,7 @@ test('an evicted PDF that never materializes fails after 60 seconds with a plain
       syncResumes(config, { runner, readFile, platform: 'darwin', sleep: async ms => sleeps.push(ms), warnings }),
       error => {
         assert.equal(error.code, 'ICLOUD_EVICTED');
-        assert.match(error.message, /^Data 简历文件被 iCloud 移至云端且自动下载失败，请在 Finder 中右键该文件选择“立即下载”，或将简历移出 iCloud 同步目录。/);
+        assert.match(error.message, /^The Data resume is stored in iCloud only and could not be downloaded\. In Finder, right-click the file and choose Download Now, or move the resume out of the iCloud folder\./);
         assert.ok(error.message.includes(sources.data), 'the failure names the file');
         assert.match(error.message, /Unknown system error -11/);
         assert.equal(error.cause?.errno, -11);

@@ -3,7 +3,7 @@
 #   ./scripts/install-hub-launchd.sh          install or reinstall
 #   ./scripts/install-hub-launchd.sh --remove  stop and remove the agent
 if [ -z "${ZSH_VERSION:-}" ]; then
-  echo "install-hub-launchd.sh must be run with zsh, not bash or sh. 请用 zsh 运行：zsh scripts/install-hub-launchd.sh，或直接 ./scripts/install-hub-launchd.sh" >&2
+  echo "install-hub-launchd.sh must be run with zsh, not bash or sh. Run: zsh scripts/install-hub-launchd.sh, or ./scripts/install-hub-launchd.sh" >&2
   exit 2
 fi
 set -euo pipefail

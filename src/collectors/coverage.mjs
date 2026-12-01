@@ -48,7 +48,7 @@ export function uncoveredDirections(directions, config = {}) {
   return [...new Set(directions.map(item => String(item || '').trim()).filter(Boolean))].filter(direction => !domainsOf(direction).some(domain => covered.has(domain)));
 }
 
-// A running list whose year is not the owner's class: a new-grad list for another graduating year, or an
+// A running list whose year is not the owner's class (a rolling list or one without a year never is): a new-grad list for another graduating year, or an
 // internship list for a summer after graduation (unless a further program is planned). The fix names the key.
 export function seasonMismatches(config = {}) {
   const year = Number(/^(\d{4})-/.exec(String(config?.preferences?.graduationDate || ''))?.[1]);
@@ -56,7 +56,7 @@ export function seasonMismatches(config = {}) {
   const furtherStudy = Boolean(String(config?.preferences?.plannedProgram || '').trim());
   const out = [];
   for (const source of [...simplifyLists(config), ...githubLists(config)]) {
-    if (!source.enabled || !source.season) continue;
+    if (!source.enabled || !/^\d{4}$/.test(String(source.season || ''))) continue;
     const season = Number(source.season);
     const off = source.roleType === 'new_grad' ? season !== year : season > year && !furtherStudy;
     if (!off) continue;

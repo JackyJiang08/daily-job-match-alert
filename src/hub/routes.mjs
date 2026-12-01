@@ -21,7 +21,7 @@ import {
   autoLettersView, latestReportSummary, readReportPayload, readSettings, resumeAtsBoard, saveAssignments, saveAutoLetters, saveEngineMode, saveLetterRules, saveOutreachSettings, validateLetterRules, savePrescreen, saveWeeklyReset, saveCliPath, saveSettings, selectResumeVersion, setTrackEnabled, sidebarSummary, uploadResumePdf, ModelTestBusyError, savePlan, testModel,
 } from './services.mjs';
 import { localDate } from '../time-format.mjs';
-import { LETTER_SCRIPT, ONECLICK_SCRIPT, SAMPLE_TRACK_SCRIPT, letterPanel, lettersPage, sampleTrackLabels, trackLabelOf } from './letter-views.mjs';
+import { LETTER_SCRIPT, ONECLICK_SCRIPT, SAMPLE_TRACK_SCRIPT, TRACK_LABELS, configTrackLabels, letterPanel, lettersPage, sampleTrackLabels, trackLabelOf } from './letter-views.mjs';
 import { todayTarget } from './views.mjs';
 import { letterRulesSettings, postingTermConflict, termConflictBadge } from '../cover-letter/availability.mjs';
 import { businessRoleTrack, clearLetterReview, findLetterJob, generateLetter, generateOutreachMessages, initialShortName, jobIdOf, letterCompanyFor, letterEngineFor, markLetterReviewSeen, oneClickLetter, regenerateLetter, renameLetter, saveLetter, updateSalutations } from './letters.mjs';
@@ -378,7 +378,7 @@ export function createHubHandler(ctx) {
   async function getLetters(url, response) {
     const config = await ctx.loadConfig();
     const letters = await ctx.letterStore.listLetters();
-    await page(response, 200, { active: 'letters', title: 'Letters', content: lettersPage({ letters, timeZone: config.timeZone || 'America/Chicago' }), notice: url.searchParams.get('notice') || '', error: url.searchParams.get('error') || '' });
+    await page(response, 200, { active: 'letters', title: 'Letters', content: lettersPage({ letters, timeZone: config.timeZone || 'America/Chicago', trackLabels: { ...TRACK_LABELS, ...configTrackLabels(config) } }), notice: url.searchParams.get('notice') || '', error: url.searchParams.get('error') || '' });
   }
 
   async function getLetterPanel(url, response, { date, jobId, existing = null }) {

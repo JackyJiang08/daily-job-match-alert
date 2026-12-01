@@ -9,7 +9,9 @@
 // `--model claude-haiku-5-5` answered as claude-haiku-5-5 on 2026-11-15). The defaults
 // were checked against the CLIs installed on the owner's Mac (Claude Code 2.1.292: the binary's model
 // table and its alias defaults; codex-cli 0.153.0: `codex debug models`), not taken on faith.
-// config.models.catalog replaces the defaults; the older hub.modelChoices lists are migrated.
+// config.models.catalog replaces the defaults; the older hub.modelChoices lists are migrated. The default Claude
+// model is Opus (2026-12-01; Fable before): on Pro, Fable is billed to paid credits. A config that names its model
+// keeps it.
 import { normalizeModelName } from './shared.mjs';
 
 export const PROVIDERS = ['anthropic', 'openai'];
@@ -18,8 +20,8 @@ export const PROVIDER_ENGINE = { anthropic: 'claude', openai: 'codex' };
 export const PROVIDER_LABELS = { anthropic: 'Claude', openai: 'ChatGPT' };
 
 export const DEFAULT_CATALOG = [
-  { provider: 'anthropic', id: 'claude-fable-5-1', label: 'Claude Fable 5.1', alias: 'fable', isDefault: true, weight: 'heavy' },
-  { provider: 'anthropic', id: 'claude-opus-5-5', label: 'Claude Opus 5.5', alias: 'opus', weight: 'heavy' },
+  { provider: 'anthropic', id: 'claude-fable-5-1', label: 'Claude Fable 5.1', alias: 'fable', weight: 'heavy' },
+  { provider: 'anthropic', id: 'claude-opus-5-5', label: 'Claude Opus 5.5', alias: 'opus', isDefault: true, weight: 'heavy' },
   { provider: 'anthropic', id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', alias: 'sonnet', weight: 'standard' },
   { provider: 'anthropic', id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', alias: 'haiku', weight: 'light', pinnedId: true },
   { provider: 'openai', id: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', alias: null, efforts: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], isDefault: true, weight: 'standard' },

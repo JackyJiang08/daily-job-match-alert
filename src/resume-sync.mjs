@@ -107,11 +107,11 @@ async function readSourceOnce(sourcePath, readFile, stat) {
 }
 
 export function cloudRecoveryFailureMessage(track, sourcePath, cause) {
-  return `${track.label} 简历文件被 iCloud 移至云端且自动下载失败，请在 Finder 中右键该文件选择“立即下载”，或将简历移出 iCloud 同步目录。文件：${sourcePath}${cause ? `（最后一次读取错误：${errorSummary(cause, 200)}）` : ''}`;
+  return `The ${track.label} resume is stored in iCloud only and could not be downloaded. In Finder, right-click the file and choose Download Now, or move the resume out of the iCloud folder. File: ${sourcePath}${cause ? ` (last read error: ${errorSummary(cause, 200)})` : ''}`;
 }
 
 export function cloudRecoveredMessage(track) {
-  return `${track.label} 简历曾被 iCloud 云端化，已自动取回`;
+  return `The ${track.label} resume was stored in iCloud only and was downloaded again`;
 }
 
 // Reads a track's PDF, recovering it from iCloud when the local copy was evicted. Returns the bytes

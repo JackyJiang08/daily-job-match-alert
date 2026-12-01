@@ -118,6 +118,10 @@ const HUB_NEXT_RUN_ORIGINAL = `    function tick() { var text = relative(); rel.
     tick();
     setInterval(tick, 60000);`;
 const SCRIPT_CHANGES = [[
+  // The Run Now confirmation in English (2026-12-01); the old text is written as escapes.
+  "window.confirm('Run the full pipeline now? It uses your subscription usage, and the results merge into the report for today.')",
+  "window.confirm('\u5c06\u7acb\u5373\u6267\u884c\u5b8c\u6574\u7ba1\u9053\u5e76\u6d88\u8017 Claude \u8ba2\u9605\u989d\u5ea6\uff0c\u7ed3\u679c\u5408\u5e76\u8fdb\u5f53\u65e5\u62a5\u544a\u3002\u7ee7\u7eed\uff1f')",
+], [
   "var frame = document.createElement('div'); frame.className = 'text-frame'; frame.appendChild(area);\n      row.appendChild(num); row.appendChild(frame); box.appendChild(row);",
   'row.appendChild(num); row.appendChild(area); box.appendChild(row);',
 ], [

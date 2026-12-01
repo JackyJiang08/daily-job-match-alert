@@ -600,10 +600,13 @@ function dayRow(day) {
 
 // Every source the nightly run can draw on: enabled state, last success, postings added by the last
 // run, and a Dormant badge with a Resume Polling button for boards that failed seven nights running.
+// A list that is off says why: its level is not one of preferences.roleTypes, or config.json switches it off.
+const OFF_REASONS = { 'role-type': 'Role Type Not Selected', config: 'Off in Config' };
 function sourceRow(row, timeZone) {
+  const reason = !row.enabled && OFF_REASONS[row.offReason] ? ` <span class="muted" data-off-reason="${row.offReason}">· ${OFF_REASONS[row.offReason]}</span>` : '';
   const enabled = row.enabled
     ? '<span class="badge badge-good" data-badge="enabled">Enabled</span>'
-    : '<span class="badge badge-muted" data-badge="disabled">Disabled</span>';
+    : `<span class="badge badge-muted" data-badge="disabled">Disabled</span>${reason}`;
   const kind = row.kind === 'builtin' ? '' : ` <span class="muted">${htmlEscape(row.kind)}</span>`;
   const last = row.lastSuccessAt ? htmlEscape(formatLocalDateTime(row.lastSuccessAt, timeZone)) : '<span class="muted">Never</span>';
   const fresh = row.newCount == null ? '<span class="muted">—</span>' : `${row.newCount}${row.jobCount != null ? ` <span class="muted">of ${row.jobCount} listed</span>` : ''}`;
@@ -860,7 +863,7 @@ export const STATUS_SCRIPT = `
     }).catch(function () { setTimeout(poll, 5000); });
   }
   button.addEventListener('click', function () {
-    if (!window.confirm('将立即执行完整管道并消耗 Claude 订阅额度，结果合并进当日报告。继续？')) return;
+    if (!window.confirm('Run the full pipeline now? It uses your subscription usage, and the results merge into the report for today.')) return;
     button.disabled = true;
     fetch('/run', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'confirm=yes' })
       .then(function (r) { return r.json(); })

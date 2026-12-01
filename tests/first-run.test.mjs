@@ -74,7 +74,7 @@ test('engines by login: Codex only is ChatGPT Only, Claude only moves Prescreen 
   assert.equal(applySignedInEngines(claudeOnly, { claude: { connected: true }, codex: { connected: false } }), 'claude-only');
   const stages = stageAssignments(claudeOnly);
   const lightest = lightestModelId('anthropic', normalizeCatalog(claudeOnly));
-  assert.equal(lightest, 'claude-haiku-4-5', 'the lightest Claude model in the example registry');
+  assert.equal(lightest, 'claude-haiku-5-5', 'the lightest Claude model in the registry (the example no longer copies it)');
   assert.deepEqual([stages.prescreen.engine, stages.prescreen.model, stages.prescreen.fallback], ['claude', lightest, []]);
   for (const stage of ['letterDraft', 'letterEditor']) assert.deepEqual([stages[stage].engine, stages[stage].model, stages[stage].effort, stages[stage].fallback], ['claude', 'claude-opus-5-5', null, []], stage);
   assert.equal(stages.scoring.engine, 'claude');
@@ -90,7 +90,8 @@ test('config.example.json scores with Claude Opus 5.5 and its ladder is Opus alo
   assert.equal(EXAMPLE.semanticMatching.model, 'claude-opus-5-5');
   assert.equal(EXAMPLE.semanticMatching.models.claude, 'claude-opus-5-5');
   assert.deepEqual(EXAMPLE.semanticMatching.quotaPolicy.modelLadder, ['claude-opus-5-5']);
-  assert.ok(EXAMPLE.models.catalog.some(entry => entry.id === 'claude-fable-5-1'), 'Fable can still be chosen in Settings');
+  assert.equal(EXAMPLE.models.catalog, undefined, 'the example uses the registry in the code');
+  assert.ok(normalizeCatalog(EXAMPLE).some(entry => entry.id === 'claude-fable-5-1'), 'Fable can still be chosen in Settings');
   assert.deepEqual(stageAssignments(EXAMPLE).scoring.fallback, ['gpt-5.6-sol'], 'Opus, then Codex');
 });
 

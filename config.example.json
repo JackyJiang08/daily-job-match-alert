@@ -11,7 +11,7 @@
     "codexCommand": "codex",
     "model": "claude-opus-5-5",
     "models": { "claude": "claude-opus-5-5", "codex": "gpt-5.6-sol" },
-    "reasoningEffortNote": "Optional Codex reasoning effort (one of the efforts models.catalog lists for the Codex model); omit to keep the CLI default.",
+    "reasoningEffortNote": "Optional Codex reasoning effort (one of the efforts the model registry lists for the Codex model); omit to keep the CLI default.",
     "required": true,
     "batchSize": 6,
     "maximumDescriptionCharacters": 7000,
@@ -32,7 +32,7 @@
     "threshold": 55,
     "shadowRuns": 3,
     "enforce": false,
-    "note": "Two-step scoring: the Prescreen stage (Settings > Task assignments; default codex / the lightest ChatGPT model / low) scores every candidate from the first 1,500 JD characters and the resume digests. The first shadowRuns nights drop nothing and report recall; enforce is set from Settings once they are done."
+    "note": "Two-step scoring: the Prescreen stage (Settings > Subscriptions & Models > Task Assignments; default codex / the lightest ChatGPT model / low) scores every candidate from the first 1,500 JD characters and the resume digests. The first shadowRuns nights drop nothing and report recall; enforce is set from Settings once they are done."
   },
   "reports": {
     "xlsx": {
@@ -45,18 +45,18 @@
     "editorReview": true,
     "autoGenerateNote": "After each run (and Run Now) letters are written for the run's new high matches, best scores first, skipping postings with a letter or an uncertain company, using the Cover letter draft and editor assignments. maxPerRun 0 means no limit. Postings a pass did not reach (a limit or a failure stopped it) are queued and written first next time. Off for a local-only config or incomplete material.",
     "autoGenerate": { "enabled": true, "maxPerRun": 0 },
-    "rulesNote": "rulesVersion: v1 = the letter rules before 2026-11-08 (the playbook backup private/cover-letter/playbook-v1.md when present); v2 = availability from the window below, candid paragraph for the core gaps (at most three), number and scenario checks, overused openings and closings avoided, no B5 fallback. openingStyle: limit-writing-to allows an \"I am writing to apply\" opening while the last 7 days use it at most 30 percent of the time; ban-writing-to never. availability: no letter names a term before fullTimeFrom unless springTerm; mentionMasters chooses where the master's plan appears. Settings > Cover Letters > Letter Rules edits these.",
-    "rulesVersion": "v1",
+    "rulesNote": "rulesVersion: v2 (recommended) = availability from the window below, candid paragraph for the core gaps (at most three), number and scenario checks, overused openings and closings avoided, no B5 fallback; v1 (basic) = the original rules, without those checks (it reads private/cover-letter/playbook-v1.md when present). Left out, v1. openingStyle: limit-writing-to allows an \"I am writing to apply\" opening while the last 7 days use it at most 30 percent of the time; ban-writing-to never. availability: no letter names a term before fullTimeFrom unless springTerm; mentionMasters chooses where the master's plan appears. Settings > Cover Letters > Letter Rules edits these.",
+    "rulesVersion": "v2",
     "openingStyle": "limit-writing-to",
     "availability": { "fullTimeFrom": "June 2027", "springTerm": false, "mentionMasters": { "internship": true, "newGrad": false } },
-    "tracksNote": "businessRoleTrack: the resume track the v2 rules give business analyst, operations, product, project and consulting roles (null for no such rule; left out, \"data\"). sampleTracks: the track ids a sample letter can be tagged with (left out: data, llm, agent).",
-    "businessRoleTrack": "data",
-    "sampleTracks": ["data", "llm", "agent"]
+    "tracksNote": "Both name ids from resumes.tracks. businessRoleTrack: the resume track the v2 rules give business analyst, operations, product, project and consulting roles (null for no such rule). sampleTracks: the track ids a sample letter can be tagged with. npm run setup writes both from your tracks.",
+    "businessRoleTrack": null,
+    "sampleTracks": ["main"]
   },
   "outreach": {
-    "note": "Message to Recruiters panel: the LinkedIn invitation note is held to connectionNoteLimit characters (100 to 300). searchCandidates (default off) runs one search per posting with the search discovery provider and key in private/search.json, under its monthly cap. Nothing requests linkedin.com and nothing is sent.",
+    "note": "Message to Recruiters panel: the LinkedIn invitation note is held to connectionNoteLimit characters (100 to 300). peopleSearch finds up to five people per posting when you open the panel (a recruiter, the team, alumni), at most three searches per new company with the Brave or Tavily key in private/search.json, cached 30 days, and counted against its own monthlyCap (separate from Search Discovery). Without a key, or with enabled false, the panel offers three search links instead. Nothing requests linkedin.com and nothing is sent.",
     "connectionNoteLimit": 200,
-    "searchCandidates": false
+    "peopleSearch": { "enabled": true, "monthlyCap": 300 }
   },
   "autoCatchUp": {
     "enabled": true,
@@ -77,18 +77,7 @@
       "letterDraft": { "engine": "codex", "model": "gpt-5.6-sol", "effort": "medium", "fallback": ["claude-opus-5-5"] },
       "letterEditor": { "engine": "codex", "model": "gpt-5.6-sol", "effort": "high", "fallback": ["claude-opus-5-5"] }
     },
-    "catalogNote": "The model registry: every model the hub may call, by full id. The CLI receives the id; alias is the shorthand the CLI also accepts; efforts apply to Codex models only. Omit to use the defaults in src/engines/catalog.mjs (checked against Claude Code 2.1.292 and codex-cli 0.153.0); an older hub.modelChoices list is migrated automatically.",
-    "catalog": [
-      { "provider": "anthropic", "id": "claude-fable-5-1", "label": "Claude Fable 5.1", "alias": "fable", "isDefault": true },
-      { "provider": "anthropic", "id": "claude-opus-5-5", "label": "Claude Opus 5.5", "alias": "opus" },
-      { "provider": "anthropic", "id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5", "alias": "sonnet" },
-      { "provider": "anthropic", "id": "claude-haiku-4-5", "label": "Claude Haiku 4.5", "alias": "haiku" },
-      { "provider": "openai", "id": "gpt-5.6-sol", "label": "GPT-5.6 Sol", "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"], "isDefault": true },
-      { "provider": "openai", "id": "gpt-5.6-terra", "label": "GPT-5.6 Terra", "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"] },
-      { "provider": "openai", "id": "gpt-5.6-luna", "label": "GPT-5.6 Luna", "efforts": ["low", "medium", "high", "xhigh", "max"] },
-      { "provider": "openai", "id": "gpt-5.5", "label": "GPT-5.5", "efforts": ["low", "medium", "high", "xhigh"] },
-      { "provider": "openai", "id": "gpt-6-astra", "label": "GPT-6 Astra", "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"] }
-    ]
+    "catalogNote": "Optional: a catalog list here replaces the model registry in src/engines/catalog.mjs (each entry: provider, id, label, alias, efforts for Codex models, weight light, standard or heavy). Left out, the registry in the code applies, so new models arrive with an update."
   },
   "plans": {
     "plansNote": "Plans are detected from the CLIs (Claude: auth status; ChatGPT: codex login status, else the plan claim in ~/.codex/auth.json, decoded locally). manual overrides or fills in a plan; scheduledChange announces a known switch and takes effect on its local date.",
@@ -100,9 +89,7 @@
     "pdftotextCommand": "pdftotext",
     "keywordsNote": "Optional per track: \"keywords\": { \"title\": [...], \"skills\": [...] } for the local pre-review score. Without it, data, llm, agent and ai use built-in lists and any other id uses all of them.",
     "tracks": [
-      { "id": "data", "label": "Data", "pdf": "~/Desktop/Your Data Resume.pdf", "enabled": true },
-      { "id": "llm", "label": "LLM", "pdf": "~/Desktop/Your LLM Resume.pdf", "enabled": true },
-      { "id": "agent", "label": "AI Agent", "pdf": "~/Desktop/Your AI Agent Resume.pdf", "enabled": true }
+      { "id": "main", "label": "Main Resume", "pdf": "~/Desktop/Resume.pdf", "enabled": true }
     ]
   },
   "preferences": {
