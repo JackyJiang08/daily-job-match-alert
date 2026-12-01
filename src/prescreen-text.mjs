@@ -15,6 +15,7 @@ export function describePrescreen(meta) {
   if (!meta) return null;
   const model = meta.model ? ` · ${meta.model}${meta.effort ? ` (${meta.effort})` : ''}` : '';
   if (meta.status === 'off') return `off (${meta.reason || 'turned off'})`;
+  if (meta.status === 'skipped') return `skipped (${meta.reason || 'the engine is not connected'}); the review budget used the local order and nothing was dropped`;
   if (meta.status === 'idle') return `no candidates to prescreen${model}`;
   if (meta.status === 'failed') return `failed${model}: ${meta.error || 'unknown error'}; the review budget used the local order and nothing was dropped`;
   const stage = meta.mode === 'enforced' ? 'enforced' : `shadow night ${Math.min(Number(meta.shadowRunsDone || 0), Math.max(Number(meta.shadowRuns || 0), 1))} of ${Number(meta.shadowRuns || 0)}${meta.readyToEnforce ? ' (shadow period complete; enable it in Settings)' : ''}`;

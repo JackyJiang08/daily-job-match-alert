@@ -35,8 +35,10 @@ npm run hub
 zsh scripts/install-launchd.sh 18 0
 ```
 
-`npm run setup` asks about you, your roles and your resumes, then writes
-`config.json`. It never overwrites a file. `npm run doctor` checks the rest.
+`npm run setup` asks about you, your roles, your resumes and sample letters,
+then writes `config.json` and your letter material; on macOS it offers to
+install the nightly run (the last line above) and the hub for you. It never
+overwrites a file and ends with a checklist. `npm run doctor` checks the rest.
 
 ## Make It Yours
 

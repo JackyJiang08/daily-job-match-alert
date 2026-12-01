@@ -1167,7 +1167,9 @@ async function runPipeline(config, clock, options = {}) {
   // Prescreen: a light model scores every candidate against the resume digests. In shadow mode nothing is
   // dropped; once enforced, postings under the threshold are marked seen (prescreened_out) here and never
   // reach the budget, so they are never deferred. A failed prescreen keeps the local order.
-  const prescreen = await prescreenStage(locallyEvaluated, { config, state, resumes, tracks: resumeTracks, date, now, warnings, makeEngine: options.prescreenEngine || null });
+  // A prescreen engine that is not signed in skips the stage with an info line (an injected engine is not probed).
+  const prescreenConnected = options.prescreenEngine ? null : async engineId => (await (options.describeConnections || describeConnections)({ ...(config.semanticMatching || {}) }))[engineId]?.connected === true;
+  const prescreen = await prescreenStage(locallyEvaluated, { config, state, resumes, tracks: resumeTracks, date, now, warnings, makeEngine: options.prescreenEngine || null, isConnected: prescreenConnected });
   if (prescreen.meta.status === 'ok' && prescreen.dropped.length) warnings.push(createWarning('llm', 'prescreen', `prescreened out ${prescreen.dropped.length} postings below ${prescreen.meta.threshold}; they are marked seen and listed in Run Details`, 'info'));
   // Review budget: tonight's postings first (freshness bucket), then local score (prescreen score when the
   // prescreen is enforced); the rest are deferred (not marked seen) and come back next run while they are

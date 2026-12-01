@@ -432,7 +432,9 @@ export function createHubHandler(ctx) {
     switch (url.pathname) {
       case '/resumes/upload': {
         const result = await uploadResumePdf(ctx, { trackId: fields.trackId, file: files.find(file => file.field === 'file') });
-        redirect(response, '/resumes', `${result.id}: stored ${result.fileName}; ${result.extraction.ok ? `${result.extraction.characters} characters extracted` : `extraction check failed (${result.extraction.error})`}`);
+        // A scanned PDF: the same sentence npm run resume:sync prints, as an error.
+        if (!result.extraction.ok && /has almost no selectable text/.test(result.extraction.error || '')) redirect(response, '/resumes', result.extraction.error, 'error');
+        else redirect(response, '/resumes', `${result.id}: stored ${result.fileName}; ${result.extraction.ok ? `${result.extraction.characters} characters extracted` : `extraction check failed (${result.extraction.error})`}`);
         return;
       }
       case '/resumes/add': {

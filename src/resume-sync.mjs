@@ -30,6 +30,22 @@ function normalizeResumeText(text) {
     .trim();
 }
 
+// A PDF whose text layer is (nearly) empty, usually a scanned image: one plain sentence, shown by
+// npm run resume:sync (without a stack) and on the hub's resume card.
+export const NO_TEXT_CODE = 'PDF_NO_TEXT';
+export function noSelectableTextMessage(file) {
+  return `${file} has almost no selectable text (it may be a scanned image). Export the resume as a text PDF and run npm run resume:sync again.`;
+}
+
+export class NoSelectableTextError extends Error {
+  constructor(file, sourcePath = file) {
+    super(noSelectableTextMessage(file));
+    this.name = 'NoSelectableTextError';
+    this.code = NO_TEXT_CODE;
+    this.sourcePath = sourcePath;
+  }
+}
+
 async function extractPdfText(sourcePath, options = {}) {
   const command = options.pdftotextCommand || 'pdftotext';
   const runner = options.runner || execFileAsync;
@@ -39,7 +55,7 @@ async function extractPdfText(sourcePath, options = {}) {
   });
   const text = normalizeResumeText(result.stdout);
   const minimum = Number(options.minimumCharacters ?? 250);
-  if (text.length < minimum) throw new Error(`PDF text extraction produced too little content: ${sourcePath}`);
+  if (text.length < minimum) throw new NoSelectableTextError(options.displayName || sourcePath, sourcePath);
   return text;
 }
 

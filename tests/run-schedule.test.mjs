@@ -28,9 +28,11 @@ test('the default schedule is 18:00, for the hub without a LaunchAgent and for t
   assert.equal(scheduleClock(DEFAULT_SCHEDULE), '18:00');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'run-schedule-'));
   try {
-    assert.deepEqual(await installedSchedule({ homedir: root, io: fs }), { hour: 18, minute: 0, installed: false, path: path.join(root, 'Library', 'LaunchAgents', 'com.dailyjobmatchalert.daily.plist') });
+    assert.deepEqual(await installedSchedule({ homedir: root, io: fs }), { hour: 18, minute: 0, installed: false, path: path.join(root, 'Library', 'LaunchAgents', 'com.dailyjobmatchalert.daily.plist'), source: 'default', command: 'zsh scripts/install-launchd.sh 18 0' });
+    assert.deepEqual(await installedSchedule({ homedir: root, io: fs }, { schedule: { hour: 7, minute: 30 } }), { hour: 7, minute: 30, installed: false, path: path.join(root, 'Library', 'LaunchAgents', 'com.dailyjobmatchalert.daily.plist'), source: 'config', command: 'zsh scripts/install-launchd.sh 7 30' }, 'config.schedule without a plist');
     await installPlist(root, 7, 30);
     assert.equal((await installedSchedule({ homedir: root, io: fs })).hour, 7);
+    assert.deepEqual(await installedSchedule({ homedir: root, io: fs }, { schedule: { hour: 21, minute: 15 } }), { hour: 7, minute: 30, installed: true, path: path.join(root, 'Library', 'LaunchAgents', 'com.dailyjobmatchalert.daily.plist') }, 'an installed plist wins over config.schedule');
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -55,18 +57,19 @@ test('Next Run, overdue, and the dormant probe time follow the installed schedul
   try {
     const status = async () => (await hub.request('/status')).text;
     let page = await status();
-    assert.match(page, /<dt>Next Run<\/dt><dd>Oct 17, 2026, 6:00 PM <span class="badge badge-warn" data-badge="not-installed">LaunchAgent Not Installed<\/span> <span class="muted">showing the 18:00 default<\/span><\/dd>/);
+    assert.match(page, /<dt>Next Run<\/dt><dd id="next-run-line">Oct 17, 2026, 6:00 PM <span class="badge badge-warn" data-badge="not-installed">LaunchAgent Not Installed<\/span> <span class="muted">showing the 18:00 default; install with<\/span> <code>zsh scripts\/install-launchd\.sh 18 0<\/code><\/dd>/);
     assert.match(page, /data-next-probe="2026-10-30T23:00:00.000Z">Next probe Oct 30, 2026, 6:00 PM/);
 
     await installPlist(root, 18, 0);
     page = await status();
-    assert.match(page, /<dt>Next Run<\/dt><dd>Oct 17, 2026, 6:00 PM<\/dd>/, 'yesterday\'s 18:00 slot was covered by the 8:00 PM run: not overdue');
+    assert.match(page, /<dt>Next Run<\/dt><dd id="next-run-line">Oct 17, 2026, 6:00 PM<\/dd>/, 'yesterday\'s 18:00 slot was covered by the 8:00 PM run: not overdue');
     assert.match((await hub.request('/reports')).text, /<b>Next Run<\/b><span id="next-run" class="one-line" data-at="2026-10-17T23:00:00\.000Z"/);
 
     // Moved to 7:30: this morning's slot passed with no run since, so it is overdue; the probe moves too.
     await installPlist(root, 7, 30);
     page = await status();
-    assert.match(page, /<dt>Next Run<\/dt><dd>Oct 18, 2026, 7:30 AM <span class="badge badge-bad" data-badge="overdue">Overdue<\/span><\/dd>/);
+    // Status names the same missed slot as the sidebar, then the next one.
+    assert.match(page, /<dt>Next Run<\/dt><dd id="next-run-line">Oct 17, 2026, 7:30 AM <span class="badge badge-bad" data-badge="overdue">Overdue<\/span><br><span class="muted">Next scheduled Oct 18, 2026, 7:30 AM<\/span><\/dd>/);
     assert.match((await hub.request('/reports')).text, /<b>Next Run<\/b><span id="next-run" class="one-line" data-at="2026-10-17T12:30:00\.000Z" data-overdue-suffix="" title="Oct 17, 7:30 AM · overdue"><span class="clock">Oct 17, 7:30 AM<\/span><span class="rel-part"> · <span class="rel overdue">overdue<\/span>/);
     assert.match(page, /data-next-probe="2026-10-31T12:30:00.000Z">Next probe Oct 31, 2026, 7:30 AM/);
   } finally {

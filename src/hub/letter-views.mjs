@@ -172,7 +172,7 @@ export function coverLetterSettingsSection({ profile, readiness, timeZone, track
       ${sampleRows(samples, timeZone, trackLabels)}
       ${atLimit ? `<p class="sample-limit" data-sample-limit="reached">Sample limit reached (${MAX_SAMPLE_COUNT}). Remove one to add another.</p>` : ''}
       <div class="upload-row">
-        ${fileChooser('sample', '.pdf,.txt,application/pdf,text/plain', 'Choose Samples…', { multiple: true, disabled: atLimit, empty: 'No files chosen' })}
+        ${fileChooser('sample', '.pdf,.docx,.md,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain', 'Choose Samples…', { multiple: true, disabled: atLimit, empty: 'No files chosen' })}
         <label class="track-for"><span>Track for These Files</span><select name="sampleTrack" class="control-input" aria-label="Track for these files">${trackOptions('', trackLabels)}</select></label>
       </div>
     </fieldset>

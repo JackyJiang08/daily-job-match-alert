@@ -113,5 +113,8 @@ file without calling the model.
 ## Starting Playbook
 
 `cover-letter/playbook.example.md` is a generic playbook with no personal details. `npm run setup`
-copies it to `private/cover-letter/playbook.md` when that file does not exist yet; edit the copy, or
-upload your own under Settings > Cover Letters.
+stores it as `private/cover-letter/playbook.md` through the same function as a Settings upload (so
+`profile.json` records it) when no playbook exists yet; edit the copy, or upload your own under
+Settings > Cover Letters. Setup also writes your name, email and phone, and imports up to ten
+sample letters from a folder you name (.pdf, .docx, .md or .txt, untagged until you pick a track in
+Settings). Settings > Cover Letters takes the same four formats; a .docx is read for its text.

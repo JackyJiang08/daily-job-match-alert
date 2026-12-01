@@ -178,7 +178,9 @@ async function listing(directory) {
 }
 
 const CONNECTIONS = async () => ({ claude: { installed: true, connected: false, hint: 'claude auth login --claudeai' }, codex: { installed: true, connected: true } });
-const FULL = ['Jane Doe', 'Example State University', '2027-05', 'ny', '', '1, 4, sports analytics', '2', '2', 'Data Analyst', '', 'Product', '~/nowhere/resume.pdf', '07:30'];
+// name, email, phone, school, graduation, state, time zone, roles, role types, tracks (count, name, PDF ×2),
+// the suggested title words (Enter accepts "product"), the sample folder (skipped), the run time.
+const FULL = ['Jane Doe', 'jane@example.com', '', 'Example State University', '2027-05', 'ny', '', '1, 4, sports analytics', '2', '2', 'Data Analyst', '', 'Product', '~/nowhere/resume.pdf', '', '', '07:30'];
 
 test('npm run setup: a full run writes config.json and the private files; the config reflects the answers', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-'));
@@ -187,13 +189,16 @@ test('npm run setup: a full run writes config.json and the private files; the co
     const result = await runSetup({ root, input: answers(FULL), output, describeConnections: CONNECTIONS, defaultTimeZone: 'America/New_York' });
     assert.equal(result.stopped, false);
     assert.deepEqual(result.written.sort(), ['config.json', 'private/cover-letter/playbook.md', 'private/cover-letter/profile.json']);
+    assert.deepEqual(result.readiness, { ready: true, missing: [] }, 'the playbook is on file and the email is the contact');
     const config = JSON.parse(await fs.readFile(path.join(root, 'config.json'), 'utf8'));
     assert.equal(config.timeZone, 'America/New_York');
     assert.equal(config.preferences.homeState, 'NY');
     assert.equal(config.preferences.graduationDate, '2027-05');
     assert.equal(config.preferences.cohortYear, 2027);
     assert.deepEqual(config.preferences.roleTypes, ['new_grad', 'entry_level']);
-    assert.deepEqual(config.preferences.targetRoleFamilies, ['data', 'product management', 'sports analytics']);
+    assert.deepEqual(config.preferences.targetRoleFamilies, ['data', 'product management', 'sports analytics', 'product'], 'the accepted suggestion joins the typed words');
+    assert.ok(config.preferences.titleFamilies.includes('product'));
+    assert.deepEqual(config.schedule, { hour: 7, minute: 30 });
     assert.ok(config.preferences.titleFamilies.includes('sports analytics') && config.preferences.titleFamilies.includes('product manager'));
     assert.deepEqual(config.resumes.tracks, [{ id: 'data-analyst', label: 'Data Analyst', enabled: true }, { id: 'product', label: 'Product', pdf: '~/nowhere/resume.pdf', enabled: true }]);
     assert.deepEqual(config.coverLetter.sampleTracks, ['data-analyst', 'product']);
@@ -211,7 +216,17 @@ test('npm run setup: a full run writes config.json and the private files; the co
     assert.equal(loaded.resumes.tracks.length, 2, 'the written config loads');
     const playbook = await fs.readFile(path.join(root, 'private', 'cover-letter', 'playbook.md'), 'utf8');
     assert.equal(playbook, await fs.readFile(path.join(ROOT, 'cover-letter', 'playbook.example.md'), 'utf8'));
-    assert.deepEqual(JSON.parse(await fs.readFile(path.join(root, 'private', 'cover-letter', 'profile.json'), 'utf8')).name, 'Jane Doe');
+    const profile = JSON.parse(await fs.readFile(path.join(root, 'private', 'cover-letter', 'profile.json'), 'utf8'));
+    assert.equal(profile.name, 'Jane Doe');
+    assert.equal(profile.email, 'jane@example.com');
+    assert.equal(profile.phone, '');
+    assert.equal(profile.playbook.file, 'playbook.md', 'registered as an upload would be');
+    assert.equal(profile.playbook.characters, playbook.length);
+    assert.match(text(), /Suggested title words from your tracks: product\n/);
+    assert.match(text(), /Tracks are the resumes each posting is scored against\. Title words decide which postings are collected at all\./);
+    assert.match(text(), /✓ Cover letter material: ready/);
+    assert.match(text(), /– Sample letters: none yet; upload them later under Settings → Cover Letters/);
+    assert.doesNotMatch(text(), /Install the nightly schedule now/, 'only on macOS, for the project\'s own config.json');
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -249,10 +264,11 @@ test('npm run setup: input that ends early writes nothing; bad answers are asked
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-short-'));
   try {
     const { output, text } = sink();
-    const result = await runSetup({ root, input: answers(['Jane Doe', '', '2027/05', '2027-13']), output, describeConnections: CONNECTIONS });
+    const result = await runSetup({ root, input: answers(['Jane Doe', 'not-an-email', 'jane@example.com', '', '', '2027/05', '2027-13']), output, describeConnections: CONNECTIONS });
     assert.equal(result.stopped, true);
     assert.deepEqual(await listing(root), []);
     assert.equal(text().match(/Write it as YYYY-MM\./g).length, 2);
+    assert.equal(text().match(/Write an email address/g).length, 1, 'the email is required');
     assert.match(text(), /nothing was written/);
   } finally {
     await fs.rm(root, { recursive: true, force: true });

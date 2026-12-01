@@ -1,7 +1,8 @@
 // npm run doctor: one line per check, ✓ or ✗ with how to fix it (2026-11-19). It reads config.json and looks
 // for files and commands; it writes nothing and calls no engine beyond the CLIs' own login status.
-//   Node version, config.json, the claude and codex logins, pdftotext, the resume texts, the playbook, and
-//   the nightly LaunchAgent.
+//   Node version, config.json, the claude and codex logins, pdftotext, the resume texts, the playbook, the
+//   nightly LaunchAgent (its install command uses config.schedule when set), and whether config.timeZone is
+//   this Mac's zone (launchd fires on the Mac's clock; timeZone only sets how the hub shows times).
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,6 +10,9 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { enabledResumeTracks, loadConfig } from './config.mjs';
 import { homeStateOf } from './candidate-profile.mjs';
+import { installCommand, plannedSchedule, timeZoneMatches, timeZoneNote } from './schedule.mjs';
+
+export { timeZoneMatches, timeZoneNote };
 
 export const MINIMUM_NODE_MAJOR = 20;
 export const LAUNCH_AGENT = 'com.dailyjobmatchalert.daily.plist';
@@ -23,7 +27,7 @@ function check(ok, title, detail, fix = null, { required = true } = {}) {
   return { ok: Boolean(ok), required, title, detail, fix };
 }
 
-export async function runDoctor({ root = process.cwd(), configPath = path.join(root, 'config.json'), nodeVersion = process.versions.node, describeConnections = null, run = runCommand, io = fs, homedir = os.homedir() } = {}) {
+export async function runDoctor({ root = process.cwd(), configPath = path.join(root, 'config.json'), nodeVersion = process.versions.node, describeConnections = null, run = runCommand, io = fs, homedir = os.homedir(), machineTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone } = {}) {
   const checks = [];
   const major = Number(String(nodeVersion).split('.')[0]);
   checks.push(check(major >= MINIMUM_NODE_MAJOR, 'Node.js', `version ${nodeVersion}`, `install Node.js ${MINIMUM_NODE_MAJOR} or later (brew install node)`));
@@ -69,7 +73,11 @@ export async function runDoctor({ root = process.cwd(), configPath = path.join(r
   const plist = await io.readFile(agent, 'utf8').catch(() => null);
   const hour = /<key>Hour<\/key>\s*<integer>(\d+)<\/integer>/.exec(plist || '')?.[1];
   const minute = /<key>Minute<\/key>\s*<integer>(\d+)<\/integer>/.exec(plist || '')?.[1];
-  checks.push(check(Boolean(plist), 'Nightly schedule', plist ? `installed${hour != null ? `, ${hour.padStart(2, '0')}:${String(minute || 0).padStart(2, '0')}` : ''}` : 'LaunchAgent not installed', 'zsh scripts/install-launchd.sh 18 0', { required: false }));
+  checks.push(check(Boolean(plist), 'Nightly schedule', plist ? `installed${hour != null ? `, ${hour.padStart(2, '0')}:${String(minute || 0).padStart(2, '0')}` : ''}` : 'LaunchAgent not installed', installCommand(plannedSchedule(config || {})), { required: false }));
+  if (config?.timeZone && machineTimeZone) {
+    const same = timeZoneMatches(config.timeZone, machineTimeZone);
+    checks.push(check(same, 'Time zone', same ? `${config.timeZone}, the same as this Mac` : timeZoneNote(machineTimeZone, config.timeZone).replace(/\.$/, ''), `set timeZone to ${machineTimeZone} if that is where you are`, { required: false }));
+  }
 
   const ok = checks.every(item => item.ok || !item.required);
   return { ok, checks };

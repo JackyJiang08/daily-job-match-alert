@@ -1003,6 +1003,47 @@ disabled; do not expand them unless a task says so.
   createdAt by ctx.now() (letterViewOf now option), so the shapes letter-page snapshot reads October 17, 2026.
 - Tests: tests/engine-mode.test.mjs.
 
+## First run from a fresh clone (2026-12-01, src/setup.mjs)
+- Wizard order: name, Email (required), Phone (skippable), school, graduation, state, time zone (default = this Mac's;
+  a different answer prints timeZoneNote from src/schedule.mjs), roles, role types, tracks (name + PDF), suggested
+  title words (suggestTitleWords: track name minus filler words, then job titles in the resume text via the injected
+  extractText; a suggestion is dropped when an existing title word occurs in it as a whole word; Enter accepts, a list
+  replaces, "none" drops; accepted words join keywords → titleFamilies + targetRoleFamilies + search queries), the
+  samples folder, the CLI check, the run time, then on macOS only (runInstall passed, target is <project>/config.json by
+  realpath) "Install the nightly schedule now? [Y/n]" and "Keep the hub running in the background? [Y/n]".
+- Letter material goes through createLetterStore (saveProfileFields, savePlaybook, saveSample with track null), never
+  hand-built JSON. An existing profile.json skips all three; an existing playbook.md/.txt skips the playbook.
+  sampleFilesIn: .pdf/.docx/.md/.txt by name, first MAX_SAMPLES (10). saveSample now takes .md and .docx
+  (src/cover-letter/docx-text.mjs reads word/document.xml with src/zip.mjs); the hub's sample chooser accepts both.
+- applySignedInEngines: Codex only → switchEngineMode('chatgpt-only') (savedAssignments = the example, so Custom
+  restores it); Claude only → prescreen claude/lightestModelId('anthropic')/no fallback, letterDraft/letterEditor
+  claude/claude-opus-5-5/no fallback; both/none → example untouched (none = red ✗ in the checklist, ANSI only on a TTY).
+- config.example.json: semanticMatching.model / models.claude claude-opus-5-5, modelLadder ["claude-opus-5-5"]. Code
+  defaults (catalog isDefault Fable, DEFAULT_LADDER_ALIASES) are unchanged; the owner's config names its own models.
+- Checklist uses store.readiness() (the hub's function). config.schedule { hour, minute } is written; src/schedule.mjs
+  configuredSchedule / plannedSchedule / installCommand. installedSchedule(ctx, config): plist wins; without one,
+  config.schedule (source 'config') or 18:00 (source 'default') plus the command. Without the key nothing changes.
+- nextRunView (src/hub/services.mjs) feeds both the sidebar and Status: notScheduled = no plist and no run and not
+  running → sidebar a#next-run[data-schedule=not-scheduled] "Not Scheduled" (title "Install: <command>", links to
+  /status#next-run-line), Status "Not Scheduled · Install the nightly run with <code>". Otherwise Status now shows the
+  same instant as the sidebar (the missed slot when due/overdue) plus "Next scheduled <next>". Not installed with runs:
+  "showing the HH:MM default; install with <code>" (or "HH:MM from config.json"). dd#next-run-line is new.
+- doctor: Nightly schedule fix = installCommand(plannedSchedule(config)); new "Time zone" check (timeZoneMatches
+  compares January and July offsets, so US/Central = America/Chicago), not required.
+- Prescreen: prescreenStage({ isConnected }) → false skips with an info warning and meta.status 'skipped'
+  (describePrescreen has the line). index.mjs probes describeConnections (options.describeConnections injectable)
+  unless options.prescreenEngine is given.
+- Scanned resumes: extractPdfText throws NoSelectableTextError (code PDF_NO_TEXT, noSelectableTextMessage(file));
+  resume-sync-cli prints only that sentence to stderr, exit 1; hub checkExtraction rewrites it with the uploaded file
+  name and /resumes/upload redirects it as an error.
+- resumes/data|llm|agent|ai.example.md removed; resumes/TRACK.example.md explains the folder (nothing read the old ones).
+- Settings → Pipeline → Role Scope: tagEditor note span[data-note=titleFamilies] under Title Families.
+- Tests: tests/first-run.test.mjs, including an end-to-end clone of the working tree (git ls-files -co
+  --exclude-standard, no config.json/private/state, node_modules linked), the wizard with a stand-in installer, and the
+  clone's hub on every page (no overdue, no Data/LLM/AI Agent apart from the public list names "Data Analysis" and
+  "Data Science", no YYYY-MM-DD). Snapshot allowances: shapes contentOf strips dd#next-run-line, the install command,
+  the Title Families note and the wider sample accept list; page-content addedWordsSidebar has the command's words.
+
 ## Letter page (2026-11-15, src/hub/letter-page.mjs)
 - GET /letters/<date>/<folder> is a standalone document (no hub layout, nav, notes list, engine/version lines, links,
   or form fields): letterDocument → div.top (button#copy-letter "Copy" + button#regenerate-letter "Regenerate", p.error)

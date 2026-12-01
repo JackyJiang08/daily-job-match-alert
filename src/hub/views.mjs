@@ -12,7 +12,7 @@ import { modelShortName } from '../engines/assignments.mjs';
 import { REVIEWED_WITH_CHATGPT } from '../engines/engine-errors.mjs';
 import { USAGE_PURPOSES, describeTotals, formatTokens } from '../engines/usage.mjs';
 import { htmlEscape } from '../utils.mjs';
-import { DEFAULT_SCHEDULE, scheduleClock } from '../schedule.mjs';
+import { DEFAULT_SCHEDULE, installCommand, scheduleClock } from '../schedule.mjs';
 import { describePrescreen, funnelText, recallText } from '../prescreen-text.mjs';
 import { LETTER_STYLES, autoLettersSettingsCard, coverLetterSettingsSection, letterRulesSettingsCard } from './letter-views.mjs';
 import { OUTREACH_STYLES, outreachSettingsCard } from './outreach-views.mjs';
@@ -254,7 +254,11 @@ function renderMiniStatus(sidebar, timeZone, now) {
   const last = sidebar.lastRunAt ? `${resultIcon(sidebar.lastResult)} ${htmlEscape(formatLocalShort(sidebar.lastRunAt, timeZone))}` : '– No run yet';
   const suffix = sidebar.waitingOnQuota ? ' (waiting on quota)' : '';
   const relative = sidebar.nextRunAt ? formatRelativeTime(sidebar.nextRunAt, now) : '';
-  const next = sidebar.running
+  // No LaunchAgent and no run yet: "Not Scheduled"; the hover names the install command and the link opens
+  // Status, which shows it in full.
+  const next = sidebar.notScheduled
+    ? `<a id="next-run" class="muted" data-schedule="not-scheduled" href="/status#next-run-line" title="${htmlEscape(`Install: ${sidebar.installCommand || installCommand(DEFAULT_SCHEDULE)}`)}">Not Scheduled</a>`
+    : sidebar.running
     ? `<span id="next-run" data-running="1"${sidebar.runningSince ? ` data-since="${htmlEscape(sidebar.runningSince)}"` : ''}><span class="ok">Running</span>${sidebar.runningSince ? ` since ${htmlEscape(formatLocalShort(sidebar.runningSince, timeZone))} · <span class="rel" id="running-elapsed">${htmlEscape(formatElapsed(sidebar.runningSince, now))}</span>` : ''}</span>`
     : sidebar.nextRunAt
       ? `<span id="next-run" class="one-line" data-at="${htmlEscape(sidebar.nextRunAt)}" data-overdue-suffix="${htmlEscape(suffix)}" title="${htmlEscape(`${formatLocalShort(sidebar.nextRunAt, timeZone)} · ${relative === 'overdue' ? `overdue${suffix}` : relative}`)}"><span class="clock">${htmlEscape(formatLocalShort(sidebar.nextRunAt, timeZone))}</span><span class="rel-part"> · <span class="rel${relative === 'overdue' ? ' overdue' : ''}">${htmlEscape(relative === 'overdue' ? `overdue${suffix}` : relative)}</span></span></span>`
@@ -755,8 +759,10 @@ export function statusPage({ status, timeZone }) {
   const running = status.running || { running: false };
   const nextRunLine = running.running
     ? `<span class="badge badge-good" data-badge="running">Running</span>${running.since ? ` since ${at(running.since)} · ${htmlEscape(formatElapsed(running.since, status.now))} so far` : ''}${running.pid ? ` <span class="muted">(PID ${running.pid})</span>` : ''}${nextRun.at ? `<br><span class="muted">Next scheduled ${at(nextRun.at)}</span>` : ''}`
+    : nextRun.notScheduled
+      ? `<span data-schedule="not-scheduled">Not Scheduled</span> <span class="muted">Install the nightly run with</span> <code>${htmlEscape(nextRun.command)}</code>`
     : nextRun.at
-      ? `${at(nextRun.at)}${status.overdue ? ` <span class="badge badge-bad" data-badge="overdue">Overdue${status.waitingOnQuota ? ' (Waiting on Quota)' : ''}</span>` : status.dueNow ? ' <span class="badge badge-warn" data-badge="due-now">Due Now</span>' : ''}${nextRun.installed ? '' : ` <span class="badge badge-warn" data-badge="not-installed">LaunchAgent Not Installed</span> <span class="muted">showing the ${scheduleClock(DEFAULT_SCHEDULE)} default</span>`}`
+      ? `${at(nextRun.at)}${status.overdue ? ` <span class="badge badge-bad" data-badge="overdue">Overdue${status.waitingOnQuota ? ' (Waiting on Quota)' : ''}</span>` : status.dueNow ? ' <span class="badge badge-warn" data-badge="due-now">Due Now</span>' : ''}${nextRun.installed ? '' : ` <span class="badge badge-warn" data-badge="not-installed">LaunchAgent Not Installed</span> <span class="muted">showing ${nextRun.source === 'config' ? `${scheduleClock(nextRun)} from config.json` : `the ${scheduleClock(DEFAULT_SCHEDULE)} default`}; install with</span> <code>${htmlEscape(nextRun.command)}</code>`}${nextRun.missedSlotAt && nextRun.next ? `<br><span class="muted">Next scheduled ${at(nextRun.next)}</span>` : ''}`
       : '—';
   // No task names a Claude model: the login is still checked, but nothing is shown for it.
   const authBanner = status.claudeInUse === false ? ''
@@ -777,7 +783,7 @@ export function statusPage({ status, timeZone }) {
     ${lastRun.funnel ? `<dt>Funnel</dt><dd id="status-funnel">${htmlEscape(funnelText(lastRun.funnel))}${lastRun.stageUsage ? `<br><span class="muted">${htmlEscape(lastRun.stageUsage)}</span>` : ''}</dd>` : ''}
     ${lastRun.prescreen ? `<dt>Prescreen</dt><dd id="status-prescreen">${htmlEscape(describePrescreen(lastRun.prescreen))}${lastRun.prescreenOverview?.mode === 'shadow' ? `<br><span class="muted">Shadow period: ${Number(lastRun.prescreenOverview.shadowRunsDone)} of ${Number(lastRun.prescreenOverview.shadowRuns)} nights · ${htmlEscape(recallText(lastRun.prescreenOverview.finalMatches, lastRun.prescreenOverview.lost))} · <a href="/settings?tab=pipeline#prescreen">Settings</a></span>` : ''}</dd>` : ''}
     ${lastRun.candidateCount != null ? `<dt>Review Budget</dt><dd>${Number(lastRun.candidateCount)} candidates · ${Number(lastRun.reviewedThisRun || 0)} reviewed · ${Number(lastRun.deferredCount || 0)} deferred${Number(lastRun.maxReviewedPerRun) > 0 ? ` · limit ${Number(lastRun.maxReviewedPerRun)} per run` : ' · no limit'}</dd>` : ''}
-    <dt>Next Run</dt><dd>${nextRunLine}</dd>
+    <dt>Next Run</dt><dd id="next-run-line">${nextRunLine}</dd>
     <dt>Catch-up</dt><dd id="catch-up-line">${catchUpLine(status.autoCatchUp, at)}</dd>
     <dt>Lock</dt><dd id="lock-line">${lockLine}</dd>
     <dt>Backup</dt><dd id="backup-line">${backupLine(status.backup, at)}</dd>
@@ -913,12 +919,12 @@ function prescreenSettingsCard(prescreen) {
 
 // An editable tag list: one hidden field per tag (× removes it) and an add box (Enter or a comma adds a
 // tag; text left in the box is still saved, split on commas, so the form works without the script).
-function tagEditor(name, tags, { label, hint, placeholder }) {
+function tagEditor(name, tags, { label, hint, placeholder, note = '' }) {
   const items = tags.map(tag => `<li class="tag" data-tag="${htmlEscape(tag)}"><span>${htmlEscape(tag)}</span><input type="hidden" name="${name}" value="${htmlEscape(tag)}"><button type="button" class="tag-x" aria-label="Remove ${htmlEscape(tag)}">×</button></li>`).join('');
   return `<div class="field tag-edit" data-name="${name}" id="${name}-editor"><span>${htmlEscape(label)}</span>
       <ul class="tag-list">${items}</ul>
       <input type="text" name="${name}Add" class="control-input tag-add" placeholder="${htmlEscape(placeholder)}" aria-label="Add to ${htmlEscape(label)}" autocomplete="off">
-      <span class="muted">${htmlEscape(hint)}</span></div>`;
+      <span class="muted">${htmlEscape(hint)}</span>${note ? `\n      <span class="muted" data-note="${name}">${htmlEscape(note)}</span>` : ''}</div>`;
 }
 
 export function settingsPage({ settings, connections = null, timeZone, coverLetter = null, modelView = null, tab = 'models' }) {
@@ -940,7 +946,7 @@ export function settingsPage({ settings, connections = null, timeZone, coverLett
     </fieldset>
     <fieldset class="group" id="role-scope"><legend>Role Scope</legend>
       <input type="hidden" name="roleScopePresent" value="1">
-      ${tagEditor('titleFamilies', settings.titleFamilies || [], { label: 'Title Families', placeholder: 'Add a family, then Enter', hint: 'Postings from ATS boards, Hacker News, RemoteOK, and search discovery must name one of these in the title (whole words; the last word also takes common endings). "Associate" passes only beside a family word.' })}
+      ${tagEditor('titleFamilies', settings.titleFamilies || [], { label: 'Title Families', placeholder: 'Add a family, then Enter', note: 'These words decide which postings are collected at all. They are separate from your resume tracks, which decide which resume each posting is scored against.', hint: 'Postings from ATS boards, Hacker News, RemoteOK, and search discovery must name one of these in the title (whole words; the last word also takes common endings). "Associate" passes only beside a family word.' })}
       <input type="hidden" name="excludeTermsPresent" value="1">
       ${tagEditor('targetRoleFamilies', settings.targetRoleFamilies || [], { label: 'Target Role Families', placeholder: 'Add a role family, then Enter', hint: 'Given to the prescreen and the review: postings in these families are judged on what the role asks for, and a product or consulting role is not marked down for not being a data role. The score bands stay the same.' })}
       ${tagEditor('excludeTitleTerms', settings.excludeTitleTerms || [], { label: 'Excluded Title Words', placeholder: 'Add a word, then Enter', hint: 'A posting whose title has one of these words is left out (senior, staff, manager, ...); new grad, early career and the other override phrases lift the manager and level exclusions.' })}

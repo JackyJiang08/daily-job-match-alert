@@ -11,10 +11,12 @@ import path from 'node:path';
 import { SAMPLE_TRACKS, deriveFileNamePrefix, letterFileName, sanitizeCompany } from './compose.mjs';
 import { writeJsonAtomic } from '../json-file.mjs';
 import { parseAliasText } from './short-name.mjs';
+import { docxText } from './docx-text.mjs';
 
 export const MAX_SAMPLES = 10;
 export const V1_PLAYBOOK = 'playbook-v1.md';
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const SAMPLE_EXTENSIONS = ['pdf', 'txt', 'md', 'docx'];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const COMPANY_PATTERN = /^[A-Za-z0-9]{1,80}$/;
 const FILE_PATTERN = /^[A-Za-z0-9._-]{1,160}$/;
@@ -112,9 +114,10 @@ export function createLetterStore({ root, io = fs, now = () => new Date(), extra
   }
 
   // Uploading a file whose name is already on file replaces that sample in place (keeping its track);
-  // `track` may pre-tag a new sample (data / llm / agent), otherwise it starts untagged.
+  // `track` may pre-tag a new sample (one of `allowed`), otherwise it starts untagged. A .pdf goes through
+  // pdftotext, a .docx through its document text; .txt and .md are read as they are.
   async function saveSample(file, { track = null, allowed = SAMPLE_TRACKS } = {}) {
-    const { name, extension } = textFromUpload(file, ['pdf', 'txt']);
+    const { name, extension } = textFromUpload(file, SAMPLE_EXTENSIONS);
     const originalName = path.basename(name);
     const profile = await readProfile();
     const existingIndex = (profile.samples || []).findIndex(item => item.originalName === originalName);
@@ -123,7 +126,7 @@ export function createLetterStore({ root, io = fs, now = () => new Date(), extra
     const samplesDirectory = path.join(materialDirectory, 'samples');
     await io.mkdir(samplesDirectory, { recursive: true });
     const stamp = now().toISOString().replace(/[:.]/g, '-');
-    let stem = `${stamp}-${path.basename(name).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/\.(pdf|txt)$/i, '')}`;
+    let stem = `${stamp}-${path.basename(name).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/\.(pdf|txt|md|docx)$/i, '')}`;
     // A replacement uploaded within the same second must not overwrite (and then delete) the old files.
     if (existingIndex >= 0 && profile.samples[existingIndex].file === `${stem}.txt`) stem = `${stem}-r`;
     let text;
@@ -137,6 +140,12 @@ export function createLetterStore({ root, io = fs, now = () => new Date(), extra
       } catch (error) {
         await io.rm(pdfPath, { force: true }).catch(() => {});
         throw new LetterInputError(`Could not extract text from the PDF: ${error.message}`);
+      }
+    } else if (extension === 'docx') {
+      try {
+        text = await docxText(file.data);
+      } catch (error) {
+        throw new LetterInputError(`Could not read the Word document: ${error.message}`);
       }
     } else {
       text = file.data.toString('utf8');

@@ -135,16 +135,30 @@ Cover letter 由同一个订阅引擎根据你的 playbook、最多三封样稿�
 git clone https://github.com/JackyJiang08/daily-job-match-alert.git
 cd daily-job-match-alert
 npm ci
-npm run setup                       # 交互式向导，写出 config.json 与 private/ 下的骨架文件
+npm run setup                       # 交互式向导，写出 config.json 与信件材料；macOS 上可顺手安装定时任务
 npm run hub                         # 打开 http://127.0.0.1:4747/
 zsh scripts/install-launchd.sh 18 0 # 每晚 18:00 运行（时间换成你自己的）
 ```
 
-`npm run setup` 依次询问：姓名、学校、毕业时间（YYYY-MM）、所在州、时区；想找的方向（从 role families 里按编号多选，或直接输入职位关键词，逗号分隔）；岗位类型（Internship / New Grad / Both）；1 到 4 条简历 track（每条一个名字和一个 PDF 路径，可以先回车跳过，之后在 hub 的 Resumes 页上传）；检测 claude 与 codex CLI 是否已登录，没登录就给出登录命令；每晚运行时间。然后从 `config.example.json` 生成 `config.json`，并把 `cover-letter/playbook.example.md` 复制为 `private/cover-letter/playbook.md`、写出 `private/cover-letter/profile.json`（姓名）。
+`npm run setup` 依次询问：姓名、Email（必填，写进信头）、电话（可回车跳过）、学校、毕业时间（YYYY-MM）、所在州、时区（默认取本机时区；填的和本机不同时提示一句 "The nightly run follows this Mac's clock (…); times in the hub are shown in …"，因为 launchd 按本机时间触发，`timeZone` 只决定显示）；想找的方向（从 role families 里按编号多选，或直接输入职位关键词，逗号分隔）；岗位类型（Internship / New Grad / Both）；1 到 4 条简历 track（每条一个名字和一个 PDF 路径，可以先回车跳过，之后在 hub 的 Resumes 页上传）。
 
-向导从不覆盖文件：`config.json` 已存在时只打印 "config.json already exists, nothing changed" 后退出；`npm run setup -- --force-new --config other.json` 只在目标路径还不存在时写一份新的配置；`private/` 下已存在的文件一律保留。答题中途输入结束（Ctrl-D）则什么都不写。
+问完 track 后，向导用每条 track 的名字和简历里出现的职位名生成建议的职位关键词（例如 track "Marketing" → `marketing`；已被所选方向覆盖的词不再列出），回车接受、也可以输入自己的列表或 none。track 和职位关键词是两回事：track 是每个岗位拿来打分的简历，职位关键词决定哪些岗位会被抓进来；一份简历可以对应多个方向，多份简历也可以投同一类职位。
 
-`npm run doctor` 逐行检查 Node 版本、CLI 登录、`pdftotext`、`config.json` 是否合法（时区、毕业时间、所在州的格式）、每条 track 的简历文本、playbook 与 launchd 是否安装，每项一行 ✓ / ✗，失败时附一句怎么修；它不写任何文件。
+接着问样信所在的文件夹（回车跳过）：其中的 .pdf / .docx / .md / .txt 按文件名取前 10 个，走 hub 上传样信的同一个函数导入，track 先不标；没有就之后在 Settings → Cover Letters 上传。然后检测 claude 与 codex CLI 的登录，问每晚运行时间。
+
+写出的内容：`config.json`（来自 `config.example.json`，带 `schedule { hour, minute }`）；`private/cover-letter/profile.json`（姓名、Email、电话）；playbook 通过 hub 替换 playbook 的同一个函数存为 `private/cover-letter/playbook.md` 并登记进 profile.json，所以 Cover Letters 页直接显示 Ready to Generate，自动写信可用。
+
+评分模型按登录情况写：只有 Codex 登录时直接写成 Engine Mode 的 "ChatGPT Only"（之后点 Custom 可恢复示例配置）；只有 Claude 登录时 Prescreen 用注册表里最轻的 Claude 模型，写信两阶段用 `claude-opus-5-5`、不带 Codex 回退；两个都登录保持默认（Claude 评分，Codex 写信和预筛）；都没登录也照常写默认配置，结尾清单标红，提示登录哪一个、登录后重跑 `npm run doctor`。示例配置的评分模型是 `claude-opus-5-5`，模型阶梯只有 Opus（Pro 套餐下 Fable 按额外付费计费，套餐识别失败时跳过保护不生效）；Fable 仍可在 Settings 里手动选。
+
+在 macOS 上最后问 "Install the nightly schedule now? [Y/n]"（选 Y 运行 `install-launchd.sh <hour> <minute>`）和 "Keep the hub running in the background? [Y/n]"（选 Y 运行 `install-hub-launchd.sh`）；非 macOS 只打印命令。结尾打印一份清单：信件材料（与 hub 的 readiness 同一个函数）、样信、引擎、简历、每晚运行。
+
+向导从不覆盖文件：`config.json` 已存在时只打印 "config.json already exists, nothing changed" 后退出；`npm run setup -- --force-new --config other.json` 只在目标路径还不存在时写一份新的配置（这时不提供安装 LaunchAgent）；`private/` 下已存在的文件一律保留。答题中途输入结束（Ctrl-D）则什么都不写。
+
+`npm run doctor` 逐行检查 Node 版本、CLI 登录、`pdftotext`、`config.json` 是否合法（时区、毕业时间、所在州的格式）、每条 track 的简历文本、playbook、launchd 是否安装（未安装时给出的命令用 `schedule` 里的时间），以及 `timeZone` 是否与本机时区一致，每项一行 ✓ / ✗，失败时附一句怎么修；它不写任何文件。
+
+没装 LaunchAgent、也还没跑过一次时，侧栏和 Status 的 Next Run 显示 "Not Scheduled"（悬停或在 Status 上看安装命令），不会显示 overdue。
+
+简历 PDF 几乎没有可选文字（多半是扫描件）时，`npm run resume:sync` 只打印一句 "<文件> has almost no selectable text (it may be a scanned image). Export the resume as a text PDF and run npm run resume:sync again."，退出码 1、不打印堆栈；hub 上传同样的 PDF 也显示这句话。
 
 hub 第一次运行（还没有任何报告）时，Reports 页显示三步：Upload Resumes → Choose Roles → Run Now，每步一个按钮直达对应位置；只要有过一份报告，这三步就不再出现。
 

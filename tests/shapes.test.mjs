@@ -90,7 +90,9 @@ export function contentOf(html) {
   // The backup folder differs by platform (Application Support on macOS); the snapshots were taken on macOS.
   // The sidebar (2026-11-27): Next Run's hover title, and the Login line "Claude · Not Used" the local-only
   // fixtures now show, are left out, and so is the Engine Mode switch at the top of Subscriptions & Models.
-  return out.join('').replace(/<form method="post" action="\/settings\/engine-mode"[\s\S]*?<\/form>/g, '').replace(/(<span id="next-run" data-at="[^"]*" data-overdue-suffix="[^"]*") title="[^"]*"/g, '$1').replace(/<b>Login<\/b><span data-auth="not-used">Claude · Not Used<\/span>/g, '').replace(/title="ROOT\/[^"]*\/backups"/g, 'title="ROOT/BACKUPS"').replace(/(<table id="hub-timings">)[\s\S]*?<\/table>/, '$1</table>').replace(/\d+(?:\.\d+)? ms\b/g, 'N ms');
+  // Status → Next Run (2026-12-01): its id and the install command after "showing the 18:00 default".
+  // Role Scope (2026-12-01): the note under Title Families; Sample Letters also take .docx and .md.
+  return out.join('').replace('accept=".pdf,.docx,.md,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain"', 'accept=".pdf,.txt,application/pdf,text/plain"').replace(/\n\s*<span data-note="titleFamilies">[^<]*<\/span>/g, '').replace(/<dd id="next-run-line">/g, '<dd>').replace(/(showing the \d{2}:\d{2} default); install with(<\/span>) <code>[^<]*<\/code>/g, '$1$2').replace(/<form method="post" action="\/settings\/engine-mode"[\s\S]*?<\/form>/g, '').replace(/(<span id="next-run" data-at="[^"]*" data-overdue-suffix="[^"]*") title="[^"]*"/g, '$1').replace(/<b>Login<\/b><span data-auth="not-used">Claude · Not Used<\/span>/g, '').replace(/title="ROOT\/[^"]*\/backups"/g, 'title="ROOT/BACKUPS"').replace(/(<table id="hub-timings">)[\s\S]*?<\/table>/, '$1</table>').replace(/\d+(?:\.\d+)? ms\b/g, 'N ms');
 }
 
 // The one script change: the letter editor puts a new paragraph's text area in its frame. With that change

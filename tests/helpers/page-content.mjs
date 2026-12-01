@@ -100,8 +100,9 @@ export const REDESIGN_ALLOWANCES = {
     'unavailable', '1', '0', '2', '3', '4', '12', 'in', 'shown', 'llm', 'mark', 'applied', '00', '16', '8', '15', '17', 'cover', 'letter', '14'],
   // The sidebar's Models lines (2026-11-15): words and data-model fields the old snapshots never had.
   // The Login line "Claude · Not Used" (2026-11-27) while no task names a Claude model (the test hubs score local only).
+  // Status → Next Run without a LaunchAgent (2026-12-01): "install with zsh scripts/install-launchd.sh 18 0".
   addedWordsSidebar: ['models', 'review', 'prescreen', 'local', 'only', 'coverletter', 'fable', '5.1', 'gpt-5.6', 'sol', 'luna', 'opus', '5.5', 'off', 'unavailable',
-    'login', 'claude', 'not', 'used'],
+    'login', 'claude', 'not', 'used', 'install', 'with', 'zsh', 'scripts/install-launchd.sh', '18', '0'],
   missingFields: ['data-current=', 'data-month=', 'data-applied=', 'data-apply-mark=', 'input#hide-applied', 'button#[](button)='],
   addedFields: ['select#fresh', 'input#score-min', 'input#score-max', 'input#hide-contacted', 'button#clear-filters',
     'data-freshness=', 'data-contacted=', 'data-job=', 'button#[](button)=', 'data-badge=letter-check', 'button#filters-button', 'details#', 'data-model=', 'data-auth=not-used',

@@ -1,19 +1,28 @@
-// npm run setup: a first-run wizard (2026-11-19). It asks for the owner's name, school, graduation, home state
-// and time zone, the roles to look for, the role types, one to four resume tracks, checks the claude and codex
-// CLIs, and the nightly run time; then writes config.json (from config.example.json) and the private/ files a
-// new hub needs. It never overwrites a file: when config.json exists it prints one line and stops, unless
-// --force-new names a --config path that does not exist yet; private/ files that exist are left as they are.
+// npm run setup: a first-run wizard (2026-11-19; materials, schedule and engines 2026-12-01). It asks for the
+// owner's name, email and phone, school, graduation, home state and time zone, the roles to look for, the role
+// types, one to four resume tracks, the title words those tracks suggest, a folder of sample letters, checks the
+// claude and codex CLIs, and the nightly run time; then writes config.json (from config.example.json, with
+// schedule { hour, minute } and the engine setup the signed-in CLIs allow) and the cover-letter material through
+// the hub's own store (profile, playbook, samples). It never overwrites a file: when config.json exists it
+// prints one line and stops, unless --force-new names a --config path that does not exist yet; private/ files
+// that exist are left as they are. On macOS it offers to install the nightly and hub LaunchAgents, and it ends
+// with a checklist that uses the hub's readiness check.
 //
 //   npm run setup
 //   npm run setup -- --force-new --config other.json
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { US_STATES } from './candidate-profile.mjs';
 import { DEFAULT_TARGET_ROLE_FAMILIES } from './role-families.mjs';
 import { ENTRY_PROGRAM_TERMS } from './prefilter.mjs';
 import { resolveFrom } from './utils.mjs';
+import { createLetterStore, MAX_SAMPLES, SAMPLE_EXTENSIONS } from './cover-letter/store.mjs';
+import { switchEngineMode } from './engines/engine-mode.mjs';
+import { lightestModelId, normalizeCatalog } from './engines/catalog.mjs';
+import { installCommand, scheduleClock, timeZoneMatches, timeZoneNote } from './schedule.mjs';
 
 const PROJECT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const EXISTS_MESSAGE = 'config.json already exists, nothing changed';
@@ -84,12 +93,71 @@ export function parseRoleAnswer(answer, families = DEFAULT_TARGET_ROLE_FAMILIES)
   return { families: picked, keywords };
 }
 
+function familiesOf(answers) {
+  return answers.families.length ? answers.families : answers.keywords.length ? [] : [...DEFAULT_TARGET_ROLE_FAMILIES];
+}
+
+// The prefilter's title words for the chosen families and typed keywords.
+export function titleWordsFor(families, keywords) {
+  return [...new Set([...families.flatMap(family => FAMILY_TITLE_WORDS[family] || []), ...keywords, ...ENTRY_PROGRAM_TERMS])];
+}
+
+const TRACK_FILLER = /\b(resumes?|cv|tracks?|roles?|jobs?|positions?|internships?|interns?|new grad|entry level|full[- ]time)\b/gi;
+const TITLE_NOUNS = 'Analyst|Engineer|Scientist|Manager|Associate|Assistant|Specialist|Coordinator|Consultant|Developer|Researcher|Designer|Strategist|Marketer|Accountant|Planner|Writer|Editor';
+
+// Title words a track suggests that the role choices do not already cover: the track's name ("Marketing" →
+// "marketing"), then job titles in its resume text ("Marketing Analyst", the field of "Finance Intern"). A
+// suggestion is covered when a title word already appears in it as a whole word, since that word lets such
+// postings through already. At most eight.
+export function suggestTitleWords(tracks, existingWords = [], resumeTexts = {}) {
+  const covered = text => existingWords.some(word => new RegExp(`\\b${String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text));
+  const out = [];
+  const add = phrase => {
+    const value = String(phrase || '').replace(TRACK_FILLER, ' ').replace(/[^A-Za-z0-9&/+ -]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!value || value.length < 2 || out.includes(value) || covered(value)) return;
+    out.push(value);
+  };
+  for (const track of tracks) add(track.label);
+  const titlePattern = new RegExp(`\\b((?:[A-Z][A-Za-z&]+ ){0,2}(?:${TITLE_NOUNS}))\\b|\\b([A-Z][A-Za-z&]+(?: [A-Z][A-Za-z&]+)?) Intern(?:ship)?\\b`, 'g');
+  for (const track of tracks) {
+    for (const match of String(resumeTexts[track.id] || '').matchAll(titlePattern)) add(match[1] || match[2]);
+  }
+  return out.slice(0, 8);
+}
+
+// The engine setup the signed-in CLIs allow (config mutated):
+//   Codex only   Engine Mode "ChatGPT Only" (src/engines/engine-mode.mjs), so Custom later restores the example
+//   Claude only  Prescreen on the registry's lightest Claude model; both letter stages on Claude Opus 5.5 with
+//                no Codex fallback
+//   both, none   the example's setup (Claude scores; letters and the prescreen run on Codex)
+export const CLAUDE_LETTER_MODEL = 'claude-opus-5-5';
+export function applySignedInEngines(config, connections, now = new Date()) {
+  const claude = connections?.claude?.connected === true;
+  const codex = connections?.codex?.connected === true;
+  if (codex && !claude) {
+    switchEngineMode(config, 'chatgpt-only', now);
+    return 'chatgpt-only';
+  }
+  if (claude && !codex) {
+    const catalog = normalizeCatalog(config);
+    config.models = config.models || {};
+    config.models.assignments = {
+      ...(config.models.assignments || {}),
+      letterDraft: { engine: 'claude', model: CLAUDE_LETTER_MODEL, effort: null, fallback: [] },
+      letterEditor: { engine: 'claude', model: CLAUDE_LETTER_MODEL, effort: null, fallback: [] },
+      prescreen: { engine: 'claude', model: lightestModelId('anthropic', catalog), effort: null, fallback: [] },
+    };
+    return 'claude-only';
+  }
+  return claude ? 'both' : 'none';
+}
+
 // The config a new owner starts from: config.example.json with the answers in place.
 export function buildConfig(example, answers) {
   const config = structuredClone(example);
   const year = Number(answers.graduationDate.slice(0, 4));
-  const families = answers.families.length ? answers.families : answers.keywords.length ? [] : [...DEFAULT_TARGET_ROLE_FAMILIES];
-  const titleWords = [...new Set([...families.flatMap(family => FAMILY_TITLE_WORDS[family] || []), ...answers.keywords, ...ENTRY_PROGRAM_TERMS])];
+  const families = familiesOf(answers);
+  const titleWords = titleWordsFor(families, answers.keywords);
   config.timeZone = answers.timeZone;
   config.preferences = {
     ...config.preferences,
@@ -113,7 +181,8 @@ export function buildConfig(example, answers) {
     businessRoleTrack: null,
     sampleTracks: answers.tracks.map(track => track.id),
   };
-  config.semanticMatching = { ...config.semanticMatching, engine: answers.engine };
+  if (answers.engine) config.semanticMatching = { ...config.semanticMatching, engine: answers.engine };
+  if (answers.runTime) config.schedule = { hour: answers.runTime.hour, minute: answers.runTime.minute };
   config.outreach = { ...config.outreach, ...(answers.school ? { profile: { schools: [answers.school] } } : {}) };
   const queryWords = [...answers.keywords, ...families.flatMap(family => (FAMILY_TITLE_WORDS[family] || []).slice(0, 2))].filter(word => !/^[A-Z]{2,4}$/.test(word)).slice(0, 9);
   const level = answers.roleTypes.includes('internship') && !answers.roleTypes.includes('new_grad') ? 'intern' : 'new grad';
@@ -166,7 +235,22 @@ async function writeNew(file, content, io) {
   }
 }
 
-export async function runSetup({ argv = [], root = PROJECT, input = process.stdin, output = process.stdout, io = fs, describeConnections = null, defaultTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone } = {}) {
+async function isDirectory(directory, io) {
+  return io.stat(directory).then(info => info.isDirectory(), () => false);
+}
+
+// Up to MAX_SAMPLES files with a sample extension, by name, from one folder (not its subfolders).
+export async function sampleFilesIn(directory, io = fs) {
+  const names = (await io.readdir(directory)).filter(name => !name.startsWith('.') && SAMPLE_EXTENSIONS.includes(name.toLowerCase().split('.').pop()));
+  return names.sort((a, b) => a.localeCompare(b)).slice(0, MAX_SAMPLES).map(name => path.join(directory, name));
+}
+
+const yes = answer => !/^n(o)?$/i.test(String(answer || '').trim());
+
+// options: describeConnections() for the CLI check; extractText(pdfPath) for PDF samples and the resume titles
+// (pdftotext from the command line); runInstall(script, args) runs a scripts/ installer and is only passed by
+// the command line on macOS (tests pass a stand-in, so nothing is installed); platform; now.
+export async function runSetup({ argv = [], root = PROJECT, input = process.stdin, output = process.stdout, io = fs, describeConnections = null, defaultTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, machineTimeZone = defaultTimeZone, extractText = null, runInstall = null, platform = process.platform, now = () => new Date() } = {}) {
   const args = parseArgs(argv);
   const target = path.resolve(root, args.config);
   const hasConfig = await exists(path.join(root, 'config.json'), io);
@@ -176,9 +260,12 @@ export async function runSetup({ argv = [], root = PROJECT, input = process.stdi
   }
   const reader = lineReader(input, output);
   reader.output = output;
+  const red = text => (output.isTTY ? `\x1b[31m${text}\x1b[0m` : text);
   try {
     output.write('Daily Job Match Alert setup. Press Enter to keep a [default].\n\n');
     const name = await askValid(reader, 'Your full name: ', answer => answer || undefined, 'A name is needed for the letters.');
+    const email = await askValid(reader, 'Email (for the letter header): ', answer => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answer) ? answer : undefined), 'Write an email address such as name@example.com.');
+    const phone = await reader.ask('Phone (Enter to skip): ');
     const school = await reader.ask('School (Enter to skip): ');
     const graduationDate = await askValid(reader, 'Graduation month (YYYY-MM, e.g. 2027-05): ', answer => (/^\d{4}-(0[1-9]|1[0-2])$/.test(answer) ? answer : undefined), 'Write it as YYYY-MM.');
     const homeState = await askValid(reader, 'Home state (two letters, e.g. CA; Enter to skip): ', answer => {
@@ -187,6 +274,7 @@ export async function runSetup({ argv = [], root = PROJECT, input = process.stdi
       return US_STATES[code] ? code : Object.keys(US_STATES).find(key => US_STATES[key].toLowerCase() === answer.toLowerCase());
     }, 'Use a US state code such as CA or NY.');
     const timeZone = await askValid(reader, `Time zone [${defaultTimeZone}]: `, answer => (validTimeZone(answer) ? answer : undefined), 'Use an IANA name such as America/New_York.', { fallback: defaultTimeZone });
+    if (machineTimeZone && !timeZoneMatches(timeZone, machineTimeZone)) output.write(`  ${timeZoneNote(machineTimeZone, timeZone)}\n`);
     output.write(`\nRoles to look for:\n${DEFAULT_TARGET_ROLE_FAMILIES.map((family, index) => `  ${index + 1}) ${family}`).join('\n')}\n`);
     const roles = await askValid(reader, 'Pick numbers, or type job title words, separated by commas [1,2,3,4,5]: ', answer => {
       const parsed = parseRoleAnswer(answer);
@@ -202,34 +290,120 @@ export async function runSetup({ argv = [], root = PROJECT, input = process.stdi
       if (pdf && !await exists(resolveFrom(root, pdf), io)) output.write('  That file was not found; the path is kept, and the hub can take an upload instead.\n');
       tracks.push({ id: trackIdOf(label, tracks.map(track => track.id)), label, pdf });
     }
+
+    // Tracks and title words are separate settings; the wizard lines them up once.
+    const resumeTexts = {};
+    if (extractText) {
+      for (const track of tracks) {
+        const file = track.pdf ? resolveFrom(root, track.pdf) : null;
+        if (file && await exists(file, io)) resumeTexts[track.id] = await extractText(file).catch(() => '');
+      }
+    }
+    const suggested = suggestTitleWords(tracks, titleWordsFor(familiesOf(roles), roles.keywords), resumeTexts);
+    output.write('\nTracks are the resumes each posting is scored against. Title words decide which postings are collected at all.\n');
+    let extraWords = [];
+    if (suggested.length) {
+      output.write(`Suggested title words from your tracks: ${suggested.join(', ')}\n`);
+      const answer = await reader.ask('Press Enter to add them, type your own list separated by commas, or type none: ');
+      extraWords = !answer ? suggested : /^none$/i.test(answer) ? [] : answer.split(',').map(item => item.trim()).filter(Boolean);
+    } else {
+      output.write('Your role choices already cover the titles your tracks suggest.\n');
+    }
+    const keywords = [...roles.keywords];
+    for (const word of extraWords) if (!keywords.some(item => item.toLowerCase() === word.toLowerCase())) keywords.push(word);
+
+    const samplesFolder = await askValid(reader, '\nFolder with sample cover letters (.pdf, .docx, .md, .txt; Enter to skip): ', answer => answer, 'That folder was not found.', { fallback: '' });
+    let sampleDirectory = samplesFolder ? resolveFrom(root, samplesFolder) : null;
+    if (sampleDirectory && !await isDirectory(sampleDirectory, io)) {
+      output.write('  That folder was not found; upload samples later under Settings → Cover Letters.\n');
+      sampleDirectory = null;
+    }
+
     output.write('\nScoring engines (your Claude or ChatGPT subscription, through its CLI):\n');
     const connections = describeConnections ? await describeConnections().catch(() => null) : null;
     const line = (title, entry) => (entry?.connected ? `  ✓ ${title}: signed in` : entry?.installed ? `  ✗ ${title}: not signed in. Run: ${entry.hint}` : `  ✗ ${title}: not installed. Run: ${entry?.hint || 'see docs/troubleshooting.md'}`);
     output.write(`${line('Claude Code', connections?.claude)}\n${line('Codex', connections?.codex)}\n`);
-    const engine = connections?.claude?.connected || !connections?.codex?.connected ? 'claude' : 'codex';
     const runTime = await askValid(reader, '\nNightly run time (HH:MM, 24-hour) [18:00]: ', answer => {
       const match = /^(\d{1,2}):(\d{2})$/.exec(answer);
       return match && Number(match[1]) < 24 && Number(match[2]) < 60 ? { hour: Number(match[1]), minute: Number(match[2]) } : undefined;
     }, 'Write it as HH:MM, such as 18:00.', { fallback: '18:00' });
+    // The installers read <project>/config.json, so they are offered only for that file on macOS.
+    const real = async directory => fs.realpath(directory).catch(() => directory);
+    const ownConfig = path.join(await real(path.dirname(target)), path.basename(target)) === path.join(await real(PROJECT), 'config.json');
+    const canInstall = platform === 'darwin' && typeof runInstall === 'function' && ownConfig;
+    const installNightly = canInstall ? yes(await reader.ask('\nInstall the nightly schedule now? [Y/n] ')) : false;
+    const installHub = canInstall ? yes(await reader.ask('Keep the hub running in the background? [Y/n] ')) : false;
 
     const example = JSON.parse(await io.readFile(path.join(PROJECT, 'config.example.json'), 'utf8'));
-    const config = buildConfig(example, { name, school, graduationDate, homeState, timeZone, families: roles.families, keywords: roles.keywords, roleTypes, tracks, engine });
+    const config = buildConfig(example, { name, school, graduationDate, homeState, timeZone, families: roles.families, keywords, roleTypes, tracks, runTime });
+    const engineSetup = applySignedInEngines(config, connections, now());
     const base = path.dirname(target);
     const written = [];
     const skipped = [];
-    const files = [
-      [target, `${JSON.stringify(config, null, 2)}\n`],
-      [path.join(base, 'private', 'cover-letter', 'playbook.md'), await io.readFile(path.join(PROJECT, 'cover-letter', 'playbook.example.md'), 'utf8')],
-      [path.join(base, 'private', 'cover-letter', 'profile.json'), `${JSON.stringify({ name, signatureName: name, phone: '', email: '' }, null, 2)}\n`],
-    ];
-    for (const [file, content] of files) (await writeNew(file, content, io) ? written : skipped).push(path.relative(root, file) || file);
-    output.write(`\nWrote ${written.join(', ')}${skipped.length ? `; kept the existing ${skipped.join(', ')}` : ''}.\n`);
+    const relative = file => path.relative(root, file) || file;
+    (await writeNew(target, `${JSON.stringify(config, null, 2)}\n`, io) ? written : skipped).push(relative(target));
+
+    // Cover-letter material through the hub's store, so profile.json records the playbook and the samples
+    // exactly as an upload in Settings would. An existing profile.json (or playbook) is left alone.
+    const material = path.join(base, 'private', 'cover-letter');
+    const store = createLetterStore({ root: base, io, now, extractText: extractText ? file => extractText(file, { minimumCharacters: 50 }) : null });
+    const samples = { imported: [], failed: [] };
+    const profileFile = path.join(material, 'profile.json');
+    if (await exists(profileFile, io)) {
+      skipped.push(relative(profileFile));
+    } else {
+      await store.saveProfileFields({ name, signatureName: name, email, phone });
+      written.push(relative(profileFile));
+      const playbookFile = path.join(material, 'playbook.md');
+      if (await exists(playbookFile, io) || await exists(path.join(material, 'playbook.txt'), io)) {
+        skipped.push(relative(playbookFile));
+      } else {
+        await store.savePlaybook({ filename: 'playbook.md', data: await io.readFile(path.join(PROJECT, 'cover-letter', 'playbook.example.md')) });
+        written.push(relative(playbookFile));
+      }
+      if (sampleDirectory) {
+        for (const file of await sampleFilesIn(sampleDirectory, io)) {
+          try {
+            await store.saveSample({ filename: path.basename(file), data: await io.readFile(file) }, { track: null });
+            samples.imported.push(path.basename(file));
+          } catch (error) {
+            samples.failed.push(`${path.basename(file)} (${error.message})`);
+          }
+        }
+      }
+    }
+    output.write(`\nWrote ${written.join(', ') || 'nothing'}${skipped.length ? `; kept the existing ${skipped.join(', ')}` : ''}.\n`);
+
+    const installed = { nightly: false, hub: false };
+    if (installNightly) installed.nightly = await runInstall('install-launchd.sh', [String(runTime.hour), String(runTime.minute)]).then(() => true, error => (output.write(`  The nightly schedule was not installed (${error.message}).\n`), false));
+    if (installHub) installed.hub = await runInstall('install-hub-launchd.sh', []).then(() => true, error => (output.write(`  The hub was not installed (${error.message}).\n`), false));
+
+    // The checklist: the letter material by the hub's own readiness check, then samples, engines, resumes.
+    const readiness = await store.readiness();
+    const checklist = [];
+    const item = (ok, text) => checklist.push(ok === true ? `  ✓ ${text}` : ok === false ? red(`  ✗ ${text}`) : `  – ${text}`);
+    item(readiness.ready, readiness.ready ? 'Cover letter material: ready (playbook, name, contact)' : `Cover letter material: missing ${readiness.missing.join(', ')}. Add it under Settings → Cover Letters`);
+    item(samples.imported.length ? true : null, samples.imported.length ? `Sample letters: ${samples.imported.length} imported (tag their tracks under Settings → Cover Letters)` : 'Sample letters: none yet; upload them later under Settings → Cover Letters');
+    if (samples.failed.length) item(false, `Sample letters not imported: ${samples.failed.join('; ')}`);
+    const engineText = {
+      'chatgpt-only': 'Engines: Codex is signed in; every task runs on ChatGPT (Engine Mode: ChatGPT Only)',
+      'claude-only': 'Engines: Claude Code is signed in; scoring, letters and the prescreen run on Claude',
+      both: 'Engines: Claude scores; letters and the prescreen run on Codex',
+      none: 'Engines: neither CLI is signed in. Sign in to Claude Code (claude auth login --claudeai) or Codex (codex login), then run npm run doctor',
+    }[engineSetup];
+    item(engineSetup !== 'none', engineText);
+    item(tracks.some(track => track.pdf) ? true : null, tracks.some(track => track.pdf) ? 'Resumes: run npm run resume:sync to extract the text' : 'Resumes: upload a PDF per track in the hub under Resumes');
+    const clock = scheduleClock(runTime);
+    item(installed.nightly ? true : null, installed.nightly ? `Nightly run: installed for ${clock}` : `Nightly run: not scheduled yet; ${installCommand(runTime)} runs it every night at ${clock}`);
+    output.write(`\nChecklist:\n${checklist.join('\n')}\n`);
+
     output.write(`\nNext:\n${tracks.some(track => track.pdf) ? '  npm run resume:sync            extract the resume text\n' : '  npm run hub, then Resumes      upload a PDF per track\n'}`);
-    output.write('  npm run hub                    open http://127.0.0.1:4747\n');
-    output.write(`  zsh scripts/install-launchd.sh ${runTime.hour} ${runTime.minute}   run every night at ${String(runTime.hour).padStart(2, '0')}:${String(runTime.minute).padStart(2, '0')}\n`);
+    if (!installed.hub) output.write('  npm run hub                    open http://127.0.0.1:4747\n');
+    else output.write('  open http://127.0.0.1:4747     the hub is running in the background\n');
+    if (!installed.nightly) output.write(`  ${installCommand(runTime)}   run every night at ${clock}\n`);
+    if (!installed.hub && platform === 'darwin') output.write('  zsh scripts/install-hub-launchd.sh   keep the hub running in the background\n');
     output.write('  npm run doctor                 check everything is in place\n');
-    output.write('Add your phone and email under Settings > Cover Letters before the first letter.\n');
-    return { written, skipped, stopped: false, config, runTime };
+    return { written, skipped, stopped: false, config, runTime, samples, engineSetup, readiness: { ready: readiness.ready, missing: readiness.missing }, installed };
   } catch (error) {
     if (error instanceof SetupAborted) {
       output.write(`\n${error.message}\n`);
@@ -241,7 +415,17 @@ export async function runSetup({ argv = [], root = PROJECT, input = process.stdi
   }
 }
 
+// The command line: the real CLI check, pdftotext, and on macOS the installers (run with zsh, output shown).
+function runInstaller(script, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('zsh', [path.join(PROJECT, 'scripts', script), ...args], { cwd: PROJECT, stdio: ['ignore', 'inherit', 'inherit'] });
+    child.on('error', reject);
+    child.on('exit', code => (code === 0 ? resolve() : reject(new Error(`${script} exited with code ${code}`))));
+  });
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const { describeConnections } = await import('./engines/index.mjs');
-  await runSetup({ argv: process.argv.slice(2), root: process.cwd(), describeConnections: () => describeConnections({}) });
+  const { extractPdfText } = await import('./resume-sync.mjs');
+  await runSetup({ argv: process.argv.slice(2), root: process.cwd(), describeConnections: () => describeConnections({}), extractText: (file, options = {}) => extractPdfText(file, { minimumCharacters: 0, ...options }), runInstall: runInstaller });
 }

@@ -7,10 +7,25 @@ the commands. `config.example.json` carries a note beside each block.
 
 `npm run setup` asks for the facts below and writes `config.json` from `config.example.json`; it
 never overwrites an existing file. Everything it writes can be changed later in the hub or in
-`config.json`.
+`config.json`. It also asks for your email (required) and phone (optional), suggests title words
+from each track's name and resume ("Marketing" → `marketing`; Enter adds them), and imports up to
+ten sample letters (.pdf, .docx, .md, .txt) from a folder, untagged. The playbook, the contact and
+the samples go through the same store as a Settings upload, so `profile.json` records them and the
+Cover Letters page reads Ready to Generate. It ends with a checklist (the hub's readiness check for
+the letter material, the samples, the engines, the resumes, the nightly run); on macOS it first
+offers to install the nightly LaunchAgent and the hub's.
+
+Tracks and title words stay separate settings: tracks are the resumes each posting is scored
+against, title words decide which postings are collected at all. One resume can serve several
+kinds of role, and several resumes can aim at the same kind.
 
 -  `timeZone`: Time zone for dates, the run date and the schedule shown in the hub. Default
-  `America/Chicago`.
+  `America/Chicago`. launchd fires on this Mac's clock; when the two differ, setup and
+  `npm run doctor` say so ("The nightly run follows this Mac's clock (…); times in the hub are
+  shown in …").
+-  `schedule`: `{ "hour": 19, "minute": 45 }`, the run time setup asked for. Without a LaunchAgent,
+  `npm run doctor`, Status and the sidebar give the install command with it; once installed, the
+  plist decides. Left out, 18:00.
 -  `outputDirectory`: Where the Desktop HTML and XLSX go. The example uses `~/Desktop/Daily Job
   Match Alert`; left out, `./daily-reports`.
 -  `resumes.tracks`: One entry per resume: `id`, `label`, `pdf`, and optionally `keywords` (`{
@@ -46,8 +61,18 @@ never overwrites an existing file. Everything it writes can be changed later in 
 -  `hub.port`: The hub's port. Default 4747.
 
 Each owner-specific key has a default equal to what the code did before it became a key, so a config
-that leaves a key out behaves exactly as before. The schedule is not in `config.json`: it is the
-LaunchAgent that `zsh scripts/install-launchd.sh <hour> <minute>` installs (default 18:00).
+that leaves a key out behaves exactly as before. The run itself is scheduled by the LaunchAgent
+that `zsh scripts/install-launchd.sh <hour> <minute>` installs; `schedule` only names the time to
+install it with.
+
+**Engines from setup.** The example scores with Claude Opus 5.5 and its weekly-limit ladder is Opus
+alone (on Pro, Fable is billed to paid credits, and the Pro skip needs the plan to be detected);
+Fable can still be chosen in Settings. Setup then follows the CLIs that are signed in: Codex only
+writes Engine Mode "ChatGPT Only" (src/engines/engine-mode.mjs, so Custom restores the example);
+Claude only puts Prescreen on the registry's lightest Claude model and both letter stages on
+`claude-opus-5-5` with no Codex fallback; both keep the example (Claude scores, Codex writes and
+prescreens); neither keeps the example and the checklist says, in red, to sign in and rerun
+`npm run doctor`. The defaults in the code are unchanged.
 
 Without the wizard: copy `config.example.json` to `config.json`, point each entry of
 `resumes.tracks` at a private PDF (the example ships `data`, `llm` and `agent`), set
@@ -182,7 +207,8 @@ warning, never a silent substitution.
 Everything personal stays on the Mac and outside Git:
 
 -  `config.json`, `resumes/*.md`, `resumes/*.pdf`, `intake/eml/*.eml`, `state/`, `private/`, logs,
-  and generated reports are gitignored. The repository holds `config.example.json` and code only.
+  and generated reports are gitignored. The repository holds `config.example.json` and code only;
+  `resumes/TRACK.example.md` explains what the resumes folder holds.
 -  Resume PDFs are hashed and re-extracted with `pdftotext` when they change; iCloud-evicted files
   are pulled back with `brctl download` before the run.
 -  The hub writes only `config.json` (surgically, under the run lock), `state/ats-boards.json` when
@@ -204,7 +230,7 @@ npm run backup                      # zip private/, state/ and config.json
 npm run restore -- <zip>            # write a backup back
 npm test && npm run demo && npm run chaos
 npm run run                         # one real run now; check the Desktop folder
-zsh scripts/install-launchd.sh 18 0 # nightly schedule
+zsh scripts/install-launchd.sh 18 0 # nightly schedule (setup offers it with your time)
 zsh scripts/install-hub-launchd.sh  # keep the hub running
 npm run hub:restart                 # after pulling new code
 ```

@@ -32,7 +32,8 @@ import { HubLockedError } from './config-file.mjs';
 import { prescreenOverview } from '../prescreen.mjs';
 import { DEFAULT_ELIGIBILITY_EXCLUDES, DEFAULT_TITLE_FAMILIES, NON_FAMILY_TERMS } from '../prefilter.mjs';
 import { targetRoleFamilies } from '../role-families.mjs';
-import { DEFAULT_SCHEDULE } from '../schedule.mjs';
+import { DEFAULT_SCHEDULE, configuredSchedule, installCommand, plannedSchedule } from '../schedule.mjs';
+import { NO_TEXT_CODE, noSelectableTextMessage } from '../resume-sync.mjs';
 import { connectionNoteLimit } from '../outreach/messages.mjs';
 import { entryAsPayload, syncReportsIndex } from '../reports-index.mjs';
 import { MAXIMUM_RETENTION_DAYS, MINIMUM_RETENTION_DAYS, listPayloadFiles, readPayloadFile, retentionDays } from '../payload-store.mjs';
@@ -267,13 +268,16 @@ export function validatePdfUpload(file) {
   if (file.data.slice(0, 5).toString('latin1') !== '%PDF-') throw new HubInputError('The file does not look like a PDF (missing %PDF header)');
 }
 
-async function checkExtraction(ctx, absolutePath, pdftotextCommand) {
+// displayName: the uploaded file's own name, used in the scanned-PDF sentence (the same one npm run
+// resume:sync prints) in place of the stored copy's path.
+async function checkExtraction(ctx, absolutePath, pdftotextCommand, displayName = path.basename(absolutePath)) {
   const checkedAt = ctx.now().toISOString();
   try {
-    const text = await ctx.extractText(absolutePath, { pdftotextCommand });
+    const text = await ctx.extractText(absolutePath, { pdftotextCommand, displayName });
     return { ok: true, characters: text.length, error: null, checkedAt };
   } catch (error) {
-    return { ok: false, characters: 0, error: String(error?.message || error).slice(0, 300), checkedAt };
+    const message = error?.code === NO_TEXT_CODE ? noSelectableTextMessage(displayName) : String(error?.message || error).slice(0, 300);
+    return { ok: false, characters: 0, error: message, checkedAt };
   }
 }
 
@@ -309,7 +313,7 @@ export async function uploadResumePdf(ctx, { trackId, file, create = false, labe
   const versions = await listVersions(ctx, id);
   for (const stale of versions.slice(KEEP_PDF_VERSIONS)) await ctx.io.rm(stale.path, { force: true });
 
-  const extraction = await checkExtraction(ctx, absolutePath, pdftotextCommand);
+  const extraction = await checkExtraction(ctx, absolutePath, pdftotextCommand, path.basename(String(file.filename || fileName)));
   const hubState = await readHubState(ctx);
   hubState.resumes[id] = { uploadedAt: ctx.now().toISOString(), file: fileName, path: absolutePath, extraction };
   await writeHubState(ctx, hubState);
@@ -388,7 +392,9 @@ export function previousScheduledRun(now, timeZone, hour = DEFAULT_SCHEDULE.hour
   return null;
 }
 
-export async function installedSchedule(ctx) {
+// The plist's hour and minute when the LaunchAgent is installed; otherwise config.schedule (source 'config')
+// or the 18:00 default (source 'default'), with the command that would install it.
+export async function installedSchedule(ctx, config = {}) {
   const plist = path.join(ctx.homedir, 'Library', 'LaunchAgents', 'com.dailyjobmatchalert.daily.plist');
   try {
     const text = await ctx.io.readFile(plist, 'utf8');
@@ -396,7 +402,27 @@ export async function installedSchedule(ctx) {
     const minute = /<key>Minute<\/key>\s*<integer>(\d+)<\/integer>/.exec(text)?.[1];
     if (hour != null) return { hour: Number(hour), minute: Number(minute || 0), installed: true, path: plist };
   } catch {}
-  return { ...DEFAULT_SCHEDULE, installed: false, path: plist };
+  const planned = plannedSchedule(config);
+  return { ...planned, installed: false, path: plist, source: configuredSchedule(config) ? 'config' : 'default', command: installCommand(planned) };
+}
+
+// What the sidebar and Status show for Next Run, from one place so the two agree:
+//   notScheduled  no LaunchAgent and no run yet: "Not Scheduled" with the install command
+//   at            the missed slot while it is due or overdue, otherwise the next slot
+//   next          the next slot (Status names it under a missed one)
+export function nextRunView(now, timeZone, schedule, lastRunAt, running = false) {
+  const next = nextScheduledRun(now, timeZone, schedule.hour, schedule.minute);
+  const slot = slotState(now, timeZone, schedule, lastRunAt, running);
+  const notScheduled = !schedule.installed && !lastRunAt && !running;
+  return {
+    notScheduled,
+    command: schedule.installed ? null : schedule.command || installCommand(schedule),
+    at: notScheduled ? null : running ? (next ? next.toISOString() : null) : (slot.missedSlotAt || (next ? next.toISOString() : null)),
+    next: next ? next.toISOString() : null,
+    missedSlotAt: notScheduled ? null : slot.missedSlotAt,
+    dueNow: !notScheduled && slot.dueNow,
+    overdue: !notScheduled && slot.overdue,
+  };
 }
 
 // Small summary for the sidebar of every page: last run time and result, next run time. When the most
@@ -550,24 +576,23 @@ export function waitingOnQuota(ctx, latest) {
 
 export async function sidebarSummary(ctx, config) {
   const latest = await latestReportSummary(ctx);
-  const schedule = await installedSchedule(ctx);
+  const schedule = await installedSchedule(ctx, config);
   const now = ctx.now();
   const timeZone = config.timeZone || 'America/Chicago';
-  const next = nextScheduledRun(now, timeZone, schedule.hour, schedule.minute);
-  const previous = previousScheduledRun(now, timeZone, schedule.hour, schedule.minute);
   const lastRunAt = latest?.meta?.completedAt || latest?.meta?.lastUpdatedAt || latest?.meta?.generatedAt || null;
-  const lastRunTime = lastRunAt ? new Date(lastRunAt).getTime() : NaN;
-  const missed = Boolean(previous) && (Number.isNaN(lastRunTime) || lastRunTime < previous.getTime());
-  const overdue = missed && now.getTime() - previous.getTime() >= OVERDUE_GRACE_MS;
   const running = await runningState(ctx);
+  const nextRun = nextRunView(now, timeZone, schedule, lastRunAt, running.running);
   const claudeAuth = claudeAuthView(ctx, latest);
   const plans = await currentPlans(ctx, config);
   return {
     lastRunAt,
     lastResult: latest ? (latest.complete === true ? 'success' : 'incomplete') : null,
     // While a run holds the lock the slot it is filling is shown as "Running since", never as due or overdue.
-    nextRunAt: running.running ? (next ? next.toISOString() : null) : (missed ? previous.toISOString() : (next ? next.toISOString() : null)),
-    overdue: !running.running && overdue,
+    nextRunAt: nextRun.at,
+    overdue: !running.running && nextRun.overdue,
+    // No LaunchAgent and no run yet: "Not Scheduled", the install command on hover and on Status.
+    notScheduled: nextRun.notScheduled,
+    installCommand: nextRun.command,
     running: running.running,
     runningSince: running.since,
     waitingOnQuota: waitingOnQuota(ctx, latest),
@@ -630,11 +655,11 @@ async function statusViewFrom(ctx, config, { now, entries, latest }) {
     lastSuccessfulRun: state.lastSuccessfulRun || null,
     result: latest ? (latest.complete === true ? 'success' : 'incomplete (xlsx missing; rebuilt on the next run)') : 'no report yet',
   };
-  const schedule = await installedSchedule(ctx);
-  const next = nextScheduledRun(now, config.timeZone || 'America/Chicago', schedule.hour, schedule.minute);
+  const schedule = await installedSchedule(ctx, config);
   const lock = await readLockStatus(ctx.runManager.lockPath, ctx.pidAlive, ctx.io);
   const availability = await ctx.runManager.availability();
   const running = await runningState(ctx);
+  const nextRun = nextRunView(now, config.timeZone || 'America/Chicago', schedule, lastUpdatedAt, running.running);
   const plans = await currentPlans(ctx, config);
 
   const days = [];
@@ -660,11 +685,11 @@ async function statusViewFrom(ctx, config, { now, entries, latest }) {
     today: localDate(now, config.timeZone || 'America/Chicago'),
     timeZone: config.timeZone || 'America/Chicago',
     lastRun,
-    nextRun: { at: next ? next.toISOString() : null, hour: schedule.hour, minute: schedule.minute, installed: schedule.installed, plist: schedule.path },
+    nextRun: { at: nextRun.at, next: nextRun.next, missedSlotAt: nextRun.missedSlotAt, notScheduled: nextRun.notScheduled, command: nextRun.command, source: schedule.source || 'plist', hour: schedule.hour, minute: schedule.minute, installed: schedule.installed, plist: schedule.path },
     lock: { ...lock, path: ctx.runManager.lockPath },
     running,
     waitingOnQuota: waitingOnQuota(ctx, latest),
-    ...slotState(now, config.timeZone || 'America/Chicago', schedule, lastUpdatedAt, running.running),
+    missedSlotAt: nextRun.missedSlotAt, dueNow: nextRun.dueNow, overdue: nextRun.overdue,
     runNow: availability,
     run: ctx.runManager.status(),
     days,

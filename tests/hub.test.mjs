@@ -548,7 +548,7 @@ test('Status merges runs into one card, formats every time in the configured zon
   try {
     const page = await hub.request('GET', '/status');
     assert.equal(page.status, 200);
-    assert.match(page.text, /<h2>Runs<\/h2><dl class="kv">\s*<dt>Last Run<\/dt><dd>Aug 26, 2026, 8:00 PM · scheduled · success · 1 match · <a href="\/reports\/2026-08-27">report<\/a><\/dd>\s*<dt>Engine<\/dt><dd>local_only<\/dd>\s*<dt>Next Run<\/dt><dd>Aug 27, 2026, 6:00 PM <span class="badge badge-warn" data-badge="not-installed">LaunchAgent Not Installed<\/span> <span class="muted">showing the 18:00 default<\/span><\/dd>\s*<dt>Catch-up<\/dt><dd id="catch-up-line">Nothing to catch up<\/dd>\s*<dt>Lock<\/dt><dd id="lock-line">Free<\/dd>/);
+    assert.match(page.text, /<h2>Runs<\/h2><dl class="kv">\s*<dt>Last Run<\/dt><dd>Aug 26, 2026, 8:00 PM · scheduled · success · 1 match · <a href="\/reports\/2026-08-27">report<\/a><\/dd>\s*<dt>Engine<\/dt><dd>local_only<\/dd>\s*<dt>Next Run<\/dt><dd id="next-run-line">Aug 27, 2026, 6:00 PM <span class="badge badge-warn" data-badge="not-installed">LaunchAgent Not Installed<\/span> <span class="muted">showing the 18:00 default; install with<\/span> <code>zsh scripts\/install-launchd\.sh 18 0<\/code><\/dd>\s*<dt>Catch-up<\/dt><dd id="catch-up-line">Nothing to catch up<\/dd>\s*<dt>Lock<\/dt><dd id="lock-line">Free<\/dd>/);
     assert.doesNotMatch(page.text, /<h2>Last run<\/h2>|<h2>Schedule<\/h2>|<h2>Fatal error reports<\/h2>|\bUTC\b/);
     assert.match(page.text, /<div id="run-progress" hidden>/);
     assert.match(page.text, /<h2>Warnings<\/h2>/);
@@ -572,7 +572,7 @@ test('Status merges runs into one card, formats every time in the configured zon
     await fs.mkdir(path.join(root, 'Library', 'LaunchAgents'), { recursive: true });
     await fs.writeFile(path.join(root, 'Library', 'LaunchAgents', 'com.dailyjobmatchalert.daily.plist'), '<plist><dict><key>StartCalendarInterval</key><dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>30</integer></dict></dict></plist>');
     const installed = await hub.request('GET', '/status');
-    assert.match(installed.text, /<dt>Next Run<\/dt><dd>Aug 28, 2026, 6:30 AM <span class="badge badge-bad" data-badge="overdue">Overdue<\/span><\/dd>/, 'the Runs card marks the missed 6:30 slot');
+    assert.match(installed.text, /<dt>Next Run<\/dt><dd id="next-run-line">Aug 27, 2026, 6:30 AM <span class="badge badge-bad" data-badge="overdue">Overdue<\/span><br><span class="muted">Next scheduled Aug 28, 2026, 6:30 AM<\/span><\/dd>/, 'the Runs card marks the missed 6:30 slot, the one the sidebar names');
     assert.doesNotMatch(installed.text, /LaunchAgent not installed/);
     assert.match(installed.text, /<b>Next Run<\/b><span id="next-run" class="one-line" data-at="2026-08-27T11:30:00\.000Z" data-overdue-suffix="" title="Aug 27, 6:30 AM · overdue"><span class="clock">Aug 27, 6:30 AM<\/span><span class="rel-part"> · <span class="rel overdue">overdue<\/span><\/span><\/span>(?:<b>Login<\/b><span class="muted" data-auth="not-used">Claude · Not Used<\/span>)?(?:<b>Models<\/b>(?:<span class="model[^"]*"[^>]*>[^<]*<\/span>)*)?<\/div>/, 'the 6:30 slot passed 30 minutes ago with no run since, so the sidebar flags it instead of pointing at tomorrow');
 
@@ -776,7 +776,7 @@ test('the sidebar and the Runs card tell a run in progress from a due, overdue, 
     assert.match(reports.text, /<b>Next Run<\/b><span id="next-run" data-running="1" data-since="2026-08-27T11:40:00\.000Z"><span class="ok">Running<\/span> since Aug 27, 6:40 AM · <span class="rel" id="running-elapsed">20m<\/span><\/span>(?:<b>Login<\/b><span class="muted" data-auth="not-used">Claude · Not Used<\/span>)?(?:<b>Models<\/b>(?:<span class="model[^"]*"[^>]*>[^<]*<\/span>)*)?<\/div>/);
     assert.doesNotMatch(/<div class="mini">[\s\S]*?<\/nav>/.exec(reports.text)[0], /due now|overdue/, 'no due or overdue wording in the sidebar while a run is in progress');
     const status = await hubRunning.request('GET', '/status');
-    assert.match(status.text, /<dt>Next Run<\/dt><dd><span class="badge badge-good" data-badge="running">Running<\/span> since Aug 27, 2026, 6:40 AM · 20m so far <span class="muted">\(PID 9001\)<\/span><br><span class="muted">Next scheduled Aug 28, 2026, 6:30 AM<\/span><\/dd>/);
+    assert.match(status.text, /<dt>Next Run<\/dt><dd id="next-run-line"><span class="badge badge-good" data-badge="running">Running<\/span> since Aug 27, 2026, 6:40 AM · 20m so far <span class="muted">\(PID 9001\)<\/span><br><span class="muted">Next scheduled Aug 28, 2026, 6:30 AM<\/span><\/dd>/);
     assert.doesNotMatch(status.text, /data-badge="overdue"|data-badge="due-now"/);
   } finally {
     await hubRunning.close();
@@ -790,7 +790,7 @@ test('the sidebar and the Runs card tell a run in progress from a due, overdue, 
   const hubDue = await startHub(due, { now: '2026-08-27T11:50:00Z' });
   try {
     assert.match((await hubDue.request('GET', '/reports')).text, /<span id="next-run" class="one-line" data-at="2026-08-27T11:30:00\.000Z" data-overdue-suffix="" title="Aug 27, 6:30 AM · due now"><span class="clock">Aug 27, 6:30 AM<\/span><span class="rel-part"> · <span class="rel">due now<\/span><\/span><\/span>/);
-    assert.match((await hubDue.request('GET', '/status')).text, /<dt>Next Run<\/dt><dd>Aug 28, 2026, 6:30 AM <span class="badge badge-warn" data-badge="due-now">Due Now<\/span><\/dd>/);
+    assert.match((await hubDue.request('GET', '/status')).text, /<dt>Next Run<\/dt><dd id="next-run-line">Aug 27, 2026, 6:30 AM <span class="badge badge-warn" data-badge="due-now">Due Now<\/span><br><span class="muted">Next scheduled Aug 28, 2026, 6:30 AM<\/span><\/dd>/);
   } finally {
     await hubDue.close();
     await fs.rm(due, { recursive: true, force: true });
@@ -807,7 +807,7 @@ test('the sidebar and the Runs card tell a run in progress from a due, overdue, 
   const hubWaiting = await startHub(waiting);
   try {
     assert.match((await hubWaiting.request('GET', '/reports')).text, /<span id="next-run" class="one-line" data-at="2026-08-27T11:30:00\.000Z" data-overdue-suffix=" \(waiting on quota\)" title="Aug 27, 6:30 AM · overdue \(waiting on quota\)"><span class="clock">Aug 27, 6:30 AM<\/span><span class="rel-part"> · <span class="rel overdue">overdue \(waiting on quota\)<\/span><\/span><\/span>/);
-    assert.match((await hubWaiting.request('GET', '/status')).text, /<dt>Next Run<\/dt><dd>Aug 28, 2026, 6:30 AM <span class="badge badge-bad" data-badge="overdue">Overdue \(Waiting on Quota\)<\/span><\/dd>/);
+    assert.match((await hubWaiting.request('GET', '/status')).text, /<dt>Next Run<\/dt><dd id="next-run-line">Aug 27, 2026, 6:30 AM <span class="badge badge-bad" data-badge="overdue">Overdue \(Waiting on Quota\)<\/span><br><span class="muted">Next scheduled Aug 28, 2026, 6:30 AM<\/span><\/dd>/);
     // A later, different event ends the suffix.
     hubWaiting.ctx.quotaLog.record({ kind: 'accountWeeklyLimit', at: '2026-08-27T11:00:00Z', action: 'deferred' });
     assert.match((await hubWaiting.request('GET', '/status')).text, /data-badge="overdue">Overdue<\/span>/);

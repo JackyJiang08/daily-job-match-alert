@@ -94,7 +94,9 @@ replacing it; nothing already listed is dropped. Folders written before 2026-11-
 runs wrote the next day's folder, keep their names: the first 18:00 run merges into the folder the
 previous evening created for that date, and the hub lists every date once. The schedule is whatever
 `scripts/install-launchd.sh [hour] [minute]` installed (default 18 0); the hub's Next Run, overdue
-badge, auto catch-up deadline, and dormant-board probe time read it from the LaunchAgent.
+badge, auto catch-up deadline, and dormant-board probe time read it from the LaunchAgent. Without
+one and before any run, Next Run reads "Not Scheduled" with the install command (the time from
+`schedule` in `config.json`), never overdue.
 
 ## Reliability
 
@@ -205,9 +207,10 @@ The run is designed to leave a report even when parts of it fail:
   (prescreen recall). After that the owner can enforce it from Settings (Pipeline tab): postings at
   or above `prescreen.threshold` (default 55) go on to the review budget ordered by prescreen score,
   and those below are marked seen (`prescreened_out`), never deferred, and listed in a folded Run
-  Details list. A failed prescreen (login, limit, unreadable reply) keeps the local order and
-  records a warning. Run Details and Status show the funnel (candidates → prescreened → passed →
-  reviewed → matched) with usage per stage.
+  Details list. A failed prescreen (limit, unreadable reply) keeps the local order and records a
+  warning; a Prescreen engine whose CLI is not signed in is skipped before any call, with an info
+  line instead (so a Codex-less setup does not warn every night). Run Details and Status show the
+  funnel (candidates → prescreened → passed → reviewed → matched) with usage per stage.
 -  **Catch-up.** Postings held because the engine was unavailable (Claude signed out, a usage limit)
   never take the place of a run's own postings. Each run first reviews its new postings under the
   review budget below, then catches up the held ones in a lane of their own: at most

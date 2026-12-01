@@ -629,8 +629,9 @@ scenarios['signed-out'] = async function signedOut() {
   return `all ${meta.candidateCount} candidate(s) held for the login, none unreviewed, "Claude signed out" banner`;
 };
 
-// The prescreen engine cannot run (the Codex command exits at once): the run warns, keeps the local order
-// for the review budget, drops nothing, and the final review scores the postings as usual.
+// The prescreen engine is not signed in (the Codex command exits at once, so its login check fails): the run
+// skips the prescreen before any call with one info line (no warning every night), keeps the local order for the
+// review budget, drops nothing, and the final review scores the postings as usual.
 scenarios['prescreen-unavailable'] = async function prescreenUnavailable() {
   const directory = await prepareDirectory('prescreen-unavailable');
   await addFixtureEmail(directory, 'demo-new-grad-alert.eml');
@@ -642,16 +643,17 @@ scenarios['prescreen-unavailable'] = async function prescreenUnavailable() {
   const artifacts = await assertDesktopArtifacts(config, run);
   assert.equal(run.exitCode, 0, `prescreen-unavailable run exited ${run.exitCode}`);
   const meta = run.summary.meta;
-  assert.equal(meta.prescreen.status, 'failed', 'the prescreen is reported as failed');
+  assert.equal(meta.prescreen.status, 'skipped', 'the prescreen is reported as skipped');
   assert.ok(meta.candidateCount >= 1, 'the fixture must yield at least one candidate');
   assert.ok(meta.matchCount >= 1, 'the final review still scored the postings');
-  assert.equal(meta.runCounts.prescreenedOut, 0, 'nothing is prescreened out when the prescreen failed');
+  assert.equal(meta.runCounts.prescreenedOut, 0, 'nothing is prescreened out when the prescreen was skipped');
   assert.equal(meta.funnel.passed, meta.candidateCount, 'every candidate passes on to the review budget');
-  assert.ok(artifacts.warnings.some(warning => warning.source === 'prescreen' && /used the local order/.test(warning.message)), `no prescreen fallback warning: ${warningLines(artifacts.warnings).join(' | ')}`);
+  const lines = artifacts.warnings.filter(warning => warning.source === 'prescreen');
+  assert.deepEqual(lines.map(warning => [warning.level, warning.message]), [['info', 'skipped: Codex is not signed in, so this run used the local order for the review budget and dropped nothing']], `prescreen lines: ${warningLines(artifacts.warnings).join(' | ')}`);
   const state = JSON.parse(await fs.readFile(path.join(directory, 'state', 'state.json'), 'utf8'));
-  assert.equal(state.prescreen?.shadowRunsDone || 0, 0, 'a failed night does not count toward the shadow period');
-  assert.match(artifacts.html, /Prescreen<\/dt><dd>failed/);
-  return `prescreen failed, local order kept, ${meta.matchCount} match(es) from the final review, warning recorded`;
+  assert.equal(state.prescreen?.shadowRunsDone || 0, 0, 'a skipped night does not count toward the shadow period');
+  assert.match(artifacts.html, /Prescreen<\/dt><dd>skipped \(Codex is not signed in\)/);
+  return `prescreen skipped with one info line, local order kept, ${meta.matchCount} match(es) from the final review`;
 };
 
 // Three nights over budget with a cap of one review per night: each night's fresh postings must be

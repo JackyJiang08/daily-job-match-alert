@@ -164,7 +164,9 @@ function defaultMakeEngine(assignment, config) {
 // The nightly stage, between the local evaluation and the review budget. Returns the jobs that go on to
 // the budget, the postings it dropped (enforced mode only, already marked seen), the usage entries, and
 // the summary for meta.prescreen. `options.makeEngine(assignment)` lets tests and chaos inject an engine.
-export async function prescreenStage(jobs, { config, state, resumes, tracks, date, now = new Date(), warnings = [], makeEngine = null, io = fs } = {}) {
+// `isConnected(engineId)` (optional): false skips the stage with one info line (a Codex prescreen while Codex
+// is not signed in would otherwise fail, and warn, every night); null or true goes ahead.
+export async function prescreenStage(jobs, { config, state, resumes, tracks, date, now = new Date(), warnings = [], makeEngine = null, isConnected = null, io = fs } = {}) {
   const settings = prescreenSettings(config);
   const assignment = stageAssignments(config).prescreen;
   const base = { enabled: settings.enabled, threshold: settings.threshold, shadowRuns: settings.shadowRuns, shadowRunsDone: Number(state.prescreen?.shadowRunsDone || 0), enforce: settings.enforce };
@@ -172,6 +174,11 @@ export async function prescreenStage(jobs, { config, state, resumes, tracks, dat
   if (!settings.enabled || !assignment?.engine) return { jobs, dropped: [], usage: [], meta: { ...base, status: 'off', reason: settings.enabled ? 'no prescreen model (local_only scoring)' : 'turned off in Settings', candidates: candidates.length } };
   const mode = prescreenMode(settings, state);
   if (!candidates.length) return { jobs, dropped: [], usage: [], meta: { ...base, status: 'idle', mode, candidates: 0, engine: assignment.engine, model: assignment.model } };
+  if (isConnected && await Promise.resolve(isConnected(assignment.engine)).catch(() => null) === false) {
+    const name = assignment.engine === 'codex' ? 'Codex' : 'Claude Code';
+    warnings.push(createWarning('llm', 'prescreen', `skipped: ${name} is not signed in, so this run used the local order for the review budget and dropped nothing`, 'info'));
+    return { jobs, dropped: [], usage: [], meta: { ...base, engine: assignment.engine, model: assignment.model, effort: assignment.effort || null, label: STAGE_LABELS.prescreen, status: 'skipped', mode, candidates: candidates.length, reason: `${name} is not signed in` } };
+  }
   const usage = [];
   const recordUsage = (purpose, value) => usage.push(...usageEntries(value, { purpose, at: new Date().toISOString(), source: 'nightly' }));
   let result;

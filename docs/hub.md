@@ -51,7 +51,9 @@ listens on this Mac only and makes no requests of its own.
   that text as the browser tab title. The hub's left navigation stays put beside it (one screen
   tall, from 761px up), with Last Run, Next Run, Login, Plan, and Models in its bottom corner. Next
   Run stays on one line; when "Nov 28, 6:00 PM · in 19h 48m" does not fit, the countdown moves into
-  the hover title. Login reads "Claude signed out" in red, or "Claude · Not Used" in grey while no
+  the hover title; before the first run, with no LaunchAgent, it reads "Not Scheduled" instead of
+  overdue (the install command on hover, and in full on Status, which names the same slot as the
+  sidebar). Login reads "Claude signed out" in red, or "Claude · Not Used" in grey while no
   task names a Claude model. Plan always lists both subscriptions ("Claude Pro", "ChatGPT Plus"),
   the plan last recorded standing in while Claude is signed out. Models has one line
   each for Review, Prescreen, and CoverLetter naming the model that task would use now (the Settings
@@ -73,8 +75,10 @@ A hub with no report yet shows three steps on the Reports page, Upload Resumes, 
 Now, each with a button to the place where it is done (Resumes, Settings > Pipeline > Role Scope,
 and the Run Now card on Status). A finished step is marked. Once any report exists the steps are
 gone for good. Role Scope edits the title families, the target role families and the excluded title
-words; saving writes `config.json` exactly as editing it by hand would (an unchanged default list is
-not written).
+words; a line under Title Families says they decide which postings are collected at all and are
+separate from the resume tracks, which decide which resume each posting is scored against. Saving
+writes `config.json` exactly as editing it by hand would (an unchanged default list is not
+written).
 
 ## Corners
 
