@@ -1126,3 +1126,13 @@ disabled; do not expand them unless a task says so.
   does not turn a rolling list into a dated one.
 - Status Sources: builtinSources gives lists offReason 'role-type' or 'config'; sourceRow renders "Disabled" plus
   span.muted[data-off-reason] "· Role Type Not Selected" / "· Off in Config". Other sources keep the plain badge.
+
+## Demo stays in the repository (2026-12-01)
+- config.demo.json's backup.directory "./demo-output/backups" resolves to tests/fixtures/demo-output/backups (it was
+  added with the seen-slim migration, 21dfde3). A demo state migrated before that once wrote its -pre-seen-slim zip
+  to ~/Library/Application Support; the gitignored demo state and day payload kept repeating that warning in every
+  same-day merge. Regenerating tests/fixtures/state clears it.
+- tests/demo-home.test.mjs runs the demo command on a copy of the fixtures with HOME set to an empty temp folder and
+  an old-format seen map (forcing the backup): the zip must land in demo-output/backups and HOME must stay empty.
+  Without backup.directory the zip lands in HOME, so the test catches a regression.
+- npm test, the demo and the chaos suite were run once with HOME set to an empty folder: nothing was written there.

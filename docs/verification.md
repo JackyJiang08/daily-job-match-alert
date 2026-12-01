@@ -35,7 +35,10 @@ API or a job site, never write to the Desktop or the real `state/`, and never to
   Recommended Resume, Gaps / Verify, Posting Link. The demo config has three tracks, so the
   sheet has 12 headers. Posting Link is a clickable hyperlink. Run Summary lists the enabled
   tracks by label, `Scoring model: local_only`, and the warning count, which matches the lines
-  in `warnings.txt` (the file is absent when there are none).
+  in `warnings.txt` (the file is absent when there are none). A fresh demo has no warnings. The
+  demo writes only under `tests/fixtures/` (its state, its output and, through `backup.directory`,
+  its backups in `demo-output/backups`), never under your home folder; `tests/demo-home.test.mjs`
+  checks that with a temporary HOME.
 
 - [ ] **The demo HTML reads correctly in a browser**
 
