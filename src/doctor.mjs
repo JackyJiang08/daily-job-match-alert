@@ -3,6 +3,8 @@
 //   Node version, config.json, the claude and codex logins, pdftotext, the resume texts, the playbook, the
 //   nightly LaunchAgent (its install command uses config.schedule when set), and whether config.timeZone is
 //   this Mac's zone (launchd fires on the Mac's clock; timeZone only sets how the hub shows times).
+//   Sources (2026-12-01): a running list whose year is not preferences.graduationDate's class, and a chosen role
+//   (preferences.targetRoleFamilies) no built-in list covers while Search Discovery is off.
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { enabledResumeTracks, loadConfig } from './config.mjs';
 import { homeStateOf } from './candidate-profile.mjs';
 import { installCommand, plannedSchedule, timeZoneMatches, timeZoneNote } from './schedule.mjs';
+import { seasonMismatches, uncoveredDirections } from './collectors/coverage.mjs';
+import { targetRoleFamilies } from './role-families.mjs';
 
 export { timeZoneMatches, timeZoneNote };
 
@@ -67,6 +71,7 @@ export async function runDoctor({ root = process.cwd(), configPath = path.join(r
     }
     const playbook = path.join(config.root, 'private', 'cover-letter', 'playbook.md');
     checks.push(check(await io.stat(playbook).then(() => true, () => false), 'Cover letter playbook', 'private/cover-letter/playbook.md', 'copy cover-letter/playbook.example.md there, or upload one under Settings > Cover Letters', { required: false }));
+    checks.push(...sourceChecks(config));
   }
 
   const agent = path.join(homedir, 'Library', 'LaunchAgents', LAUNCH_AGENT);
@@ -81,6 +86,26 @@ export async function runDoctor({ root = process.cwd(), configPath = path.join(r
 
   const ok = checks.every(item => item.ok || !item.required);
   return { ok, checks };
+}
+
+// The two source checks: list years against the graduating class, and roles against the built-in coverage.
+export function sourceChecks(config) {
+  const out = [];
+  const year = /^(\d{4})-/.exec(String(config.preferences?.graduationDate || ''))?.[1];
+  if (year) {
+    const off = seasonMismatches(config);
+    const detail = off.length
+      ? off.map(item => `${item.name} is the ${item.season} ${item.roleType === 'new_grad' ? 'new-grad list' : 'internship list'}, and you graduate in ${year}`).join('; ')
+      : `every running list with a year fits the class of ${year}`;
+    out.push(check(!off.length, 'List seasons', detail, off.map(item => item.fix).join('; '), { required: false }));
+  }
+  const search = config.sources?.searchDiscovery?.enabled === true;
+  const uncovered = uncoveredDirections(targetRoleFamilies(config.preferences), config);
+  out.push(check(!uncovered.length || search, 'Role coverage', !uncovered.length
+    ? 'the built-in sources cover every chosen role'
+    : search ? `Search Discovery covers ${uncovered.join(', ')}, which no built-in list carries` : `no built-in source covers ${uncovered.join(', ')}, and Search Discovery is off`,
+  'set sources.searchDiscovery.enabled to true and put a Brave or Tavily key in private/search.json (docs/sources.md, Coverage)', { required: false }));
+  return out;
 }
 
 export function doctorText({ checks }) {

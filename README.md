@@ -39,6 +39,8 @@ zsh scripts/install-launchd.sh 18 0
 then writes `config.json` and your letter material; on macOS it offers to
 install the nightly run (the last line above) and the hub for you. It never
 overwrites a file and ends with a checklist. `npm run doctor` checks the rest.
+The built-in lists are mostly tech, data and product roles; for marketing,
+finance or sales, setup shows how to add web search.
 
 ## Make It Yours
 
@@ -66,7 +68,7 @@ overwrites a file and ends with a checklist. `npm run doctor` checks the rest.
 ## Docs
 
 - [Pipeline](docs/pipeline.md): what one run does, and how it recovers
-- [Sources](docs/sources.md): where postings come from, and what is skipped
+- [Sources](docs/sources.md): where postings come from, the roles they cover
 - [Hub](docs/hub.md): the pages, the report view, the first-run steps
 - [Cover Letters](docs/cover-letters.md): drafting, rules, storage
 - [Message to Recruiters](docs/outreach.md): the people panel

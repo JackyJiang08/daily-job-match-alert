@@ -31,7 +31,10 @@ kinds of role, and several resumes can aim at the same kind.
 -  `resumes.tracks`: One entry per resume: `id`, `label`, `pdf`, and optionally `keywords` (`{
   "title": [...], "skills": [...] }`) for the local pre-review score. Without `keywords`, the ids
   data, llm, agent and ai use built-in lists and any other id uses all of them.
--  `preferences.roleTypes`: `internship`, `new_grad`, `entry_level`.
+-  `preferences.roleTypes`: `internship`, `new_grad`, `entry_level`. A GitHub list runs only for
+  its own level (a new-grad list also serves `entry_level`) unless
+  `sources.githubLists.lists.<id>.enabled` is set; setup also switches the two SimplifyJobs lists by
+  it ([Sources, Coverage](sources.md#coverage)).
 -  `preferences.graduationDate`: YYYY-MM. Default 2027-05. Postings whose graduation window excludes
   it are dropped.
 -  `preferences.homeState`: US state code; a posting there makes the letter say you are in state.
@@ -47,6 +50,8 @@ kinds of role, and several resumes can aim at the same kind.
 -  `preferences.targetRoleFamilies`: Role families the scoring prompts treat as in scope (same
   place).
 -  `preferences.excludeTitleTerms`: Title words that rule a posting out (same place).
+-  `preferences.prefilterExcludeTitleTerms`: Title words the pre-screen drops. Picking sales in
+  setup leaves out "sales" and "account manager"; any other choice keeps the example's list.
 -  `preferences.prefilterExcludeOverrides`: Phrases that lift the manager and level exclusions;
   include your class year.
 -  `coverLetter.businessRoleTrack`: The track business analyst, operations, product, project and
@@ -57,7 +62,9 @@ kinds of role, and several resumes can aim at the same kind.
   (v2 rules).
 -  `private/cover-letter/profile.json`: Name, phone, email, signature and the company short-name
   table (Settings > Cover Letters).
--  `sources.searchDiscovery.queries`: The web-search query pool (off by default).
+-  `sources.searchDiscovery.queries`: The web-search query pool (off by default). Setup puts the
+  roles no built-in list covers (marketing, finance, sales and the like) first and prints how to
+  turn the search on; it never turns it on itself.
 -  `hub.port`: The hub's port. Default 4747.
 
 Each owner-specific key has a default equal to what the code did before it became a key, so a config

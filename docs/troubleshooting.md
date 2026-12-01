@@ -9,15 +9,21 @@ design.
 version, `config.json` (time zone, graduation date and home state formats), the Claude Code and
 Codex logins, `pdftotext`, each resume track's text, the cover-letter playbook, the nightly
 LaunchAgent (its fix uses `schedule` from `config.json` when set), and whether `timeZone` is this
-Mac's zone (launchd fires on the Mac's clock; `timeZone` only sets how times are shown). It writes
-nothing. It exits with 1 when a required check fails (Node.js, `config.json`,
-or no signed-in CLI).
+Mac's zone (launchd fires on the Mac's clock; `timeZone` only sets how times are shown). Two source
+checks follow: "List seasons" names a running list whose year does not fit `graduationDate` (a 2028
+graduate still reading New-Grad-2027) with the key to change, and "Role coverage" names a chosen
+role no built-in source covers while Search Discovery is off
+([Sources, Coverage](sources.md#coverage)). It writes nothing. It exits with 1 when a required
+check fails (Node.js, `config.json`, or no signed-in CLI).
 
 ## Common Problems
 
 -  **"config.json already exists, nothing changed"**: `npm run setup` never overwrites. Edit
   `config.json`, or run `npm run setup -- --force-new --config new.json` to write a second config at
   a new path.
+-  **Few or no postings for marketing, finance or sales**: The built-in lists are mostly technical.
+  Put a Brave or Tavily key in `private/search.json` and set `sources.searchDiscovery.enabled` to
+  true; setup already wrote those roles into `sources.searchDiscovery.queries`.
 -  **Claude is signed out**: Run `claude auth login --claudeai` in Terminal. The hub shows a banner
   and keeps postings for the next run; it is yellow when Codex reviewed them all. To run on ChatGPT
   alone for a while, choose Settings → Engine Mode → ChatGPT Only, and Custom to switch back.

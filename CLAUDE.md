@@ -1071,3 +1071,24 @@ disabled; do not expand them unless a task says so.
   fresh record (new editorNotes, no reviewSeenAt/reviewClearedAt), so the badge goes unless the new letter has
   needs-review notes. The 6-posting letters A/B is not re-run; the page-body 50-character minimum stays.
   Tests: tests/letter-page.test.mjs.
+
+## Source coverage (2026-12-01, src/collectors/coverage.mjs)
+- GITHUB_LISTS entries carry domains (software, data, AI/ML, product, quant, hardware, security, business), roleType and
+  season (year in the repo name; Jobright's are 2026). SIMPLIFY_LISTS holds the two Simplify lists' domains; their
+  season comes from the configured URL (seasonFromUrl; New-Grad-Positions has none). An overridden list url also sets
+  the season from its year.
+- githubLists(config): a list with no boolean enabled under sources.githubLists.lists.<id> runs only when wantsRoleType
+  (preferences.roleTypes; new_grad lists also serve entry_level; empty/missing roleTypes = all). An explicit flag wins;
+  the group switch still wins over both. offForRoleType marks lists left off that way. config.example.json's lists
+  entries are now {} (no enabled), so a new owner's lists follow roleTypes. The Simplify lists keep config's enabled
+  (off unless true); buildConfig writes simplifyInternships/simplifyNewGrad.enabled from the role types.
+- An owner with all three role types collects exactly what it did before (tests/source-coverage.test.mjs pins the list).
+- coverage.mjs: DOMAIN_TERMS (regex per domain), FAMILY_DOMAINS (consulting/strategy → business), coverageSources,
+  uncoveredDirections(directions, config) (only running sources count), seasonMismatches(config): new_grad season ≠
+  graduation year, or internship season > graduation year without plannedProgram; fix names the config key.
+- Setup: after the title-word step, uncovered roles print coverageNote (Search Discovery + private/search.json; never
+  switches it on) and lead searchDiscovery.queries. A "sales" word removes SALES_EXCLUDE_TERMS ("sales",
+  "account manager") from prefilterExcludeTitleTerms; "manager" in excludeTitleTerms still drops Account Manager titles.
+- doctor: sourceChecks(config) adds "List seasons" and "Role coverage" (targetRoleFamilies vs running sources unless
+  searchDiscovery.enabled), both not required.
+- docs/sources.md "Coverage": the table and the yearly roll-over steps.

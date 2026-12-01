@@ -23,6 +23,7 @@ import { createLetterStore, MAX_SAMPLES, SAMPLE_EXTENSIONS } from './cover-lette
 import { switchEngineMode } from './engines/engine-mode.mjs';
 import { lightestModelId, normalizeCatalog } from './engines/catalog.mjs';
 import { installCommand, scheduleClock, timeZoneMatches, timeZoneNote } from './schedule.mjs';
+import { uncoveredDirections } from './collectors/coverage.mjs';
 
 const PROJECT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const EXISTS_MESSAGE = 'config.json already exists, nothing changed';
@@ -152,6 +153,17 @@ export function applySignedInEngines(config, connections, now = new Date()) {
   return claude ? 'both' : 'none';
 }
 
+// The words a sales choice removes from prefilterExcludeTitleTerms; every other choice keeps the list.
+export const SALES_EXCLUDE_TERMS = ['sales', 'account manager'];
+const choosesSales = words => words.some(word => /\bsales\b/i.test(word));
+
+// What the wizard prints when the chosen roles fall outside the built-in lists.
+export function coverageNote(uncovered) {
+  return `The built-in sources mostly cover tech, data, product and consulting roles; they carry few or no ${uncovered.join(', ')} postings. `
+    + 'To widen the search, turn on Search Discovery (sources.searchDiscovery.enabled: true in config.json) and put a Brave or Tavily key in private/search.json. '
+    + 'Your searchDiscovery.queries already include these roles; nothing is searched until you turn it on.';
+}
+
 // The config a new owner starts from: config.example.json with the answers in place.
 export function buildConfig(example, answers) {
   const config = structuredClone(example);
@@ -170,6 +182,9 @@ export function buildConfig(example, answers) {
     targetRoleFamilies: [...families, ...answers.keywords],
     prefilterExcludeOverrides: (config.preferences?.prefilterExcludeOverrides || []).map(item => (/^\d{4}$/.test(item) ? String(year) : item)),
   };
+  if (choosesSales([...families, ...answers.keywords])) {
+    config.preferences.prefilterExcludeTitleTerms = (config.preferences.prefilterExcludeTitleTerms || []).filter(term => !SALES_EXCLUDE_TERMS.includes(String(term).toLowerCase()));
+  }
   config.resumes = {
     ...config.resumes,
     autoRefresh: answers.tracks.some(track => track.pdf),
@@ -184,9 +199,18 @@ export function buildConfig(example, answers) {
   if (answers.engine) config.semanticMatching = { ...config.semanticMatching, engine: answers.engine };
   if (answers.runTime) config.schedule = { hour: answers.runTime.hour, minute: answers.runTime.minute };
   config.outreach = { ...config.outreach, ...(answers.school ? { profile: { schools: [answers.school] } } : {}) };
-  const queryWords = [...answers.keywords, ...families.flatMap(family => (FAMILY_TITLE_WORDS[family] || []).slice(0, 2))].filter(word => !/^[A-Z]{2,4}$/.test(word)).slice(0, 9);
-  const level = answers.roleTypes.includes('internship') && !answers.roleTypes.includes('new_grad') ? 'intern' : 'new grad';
-  config.sources = { ...config.sources, searchDiscovery: { ...config.sources?.searchDiscovery, queries: queryWords.map(word => `${level} ${word} ${year}`) } };
+  // The SimplifyJobs lists follow the role types (config.json switches them on, so the wizard writes the
+  // choice); the GitHub lists follow them by themselves. Roles no built-in list covers lead the search queries.
+  const wantsNewGrad = answers.roleTypes.includes('new_grad') || answers.roleTypes.includes('entry_level');
+  config.sources = {
+    ...config.sources,
+    simplifyInternships: { ...config.sources?.simplifyInternships, enabled: answers.roleTypes.includes('internship') },
+    simplifyNewGrad: { ...config.sources?.simplifyNewGrad, enabled: wantsNewGrad },
+  };
+  const uncovered = uncoveredDirections([...families, ...answers.keywords], config);
+  const queryWords = [...new Set([...uncovered, ...answers.keywords, ...families.flatMap(family => (FAMILY_TITLE_WORDS[family] || []).slice(0, 2))])].filter(word => !/^[A-Z]{2,4}$/.test(word)).slice(0, 9);
+  const level = answers.roleTypes.includes('internship') && !wantsNewGrad ? 'intern' : 'new grad';
+  config.sources.searchDiscovery = { ...config.sources?.searchDiscovery, queries: queryWords.map(word => `${level} ${word} ${year}`) };
   // The example's plan block names one owner's scheduled change; a new owner's plans are detected.
   config.plans = { plansNote: config.plans?.plansNote, claude: {}, chatgpt: { manual: '' } };
   return config;
@@ -311,6 +335,12 @@ export async function runSetup({ argv = [], root = PROJECT, input = process.stdi
     }
     const keywords = [...roles.keywords];
     for (const word of extraWords) if (!keywords.some(item => item.toLowerCase() === word.toLowerCase())) keywords.push(word);
+    const uncovered = uncoveredDirections([...familiesOf({ families: roles.families, keywords }), ...keywords], {
+      preferences: { roleTypes },
+      sources: { simplifyInternships: { enabled: roleTypes.includes('internship') }, simplifyNewGrad: { enabled: roleTypes.some(type => type !== 'internship') } },
+    });
+    if (uncovered.length) output.write(`\n${coverageNote(uncovered)}\n`);
+    if (choosesSales([...roles.families, ...keywords])) output.write('Sales titles stay in: "sales" and "account manager" are left out of prefilterExcludeTitleTerms.\n');
 
     const samplesFolder = await askValid(reader, '\nFolder with sample cover letters (.pdf, .docx, .md, .txt; Enter to skip): ', answer => answer, 'That folder was not found.', { fallback: '' });
     let sampleDirectory = samplesFolder ? resolveFrom(root, samplesFolder) : null;

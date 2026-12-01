@@ -138,19 +138,19 @@
     },
     "githubLists": {
       "enabled": true,
-      "listsNote": "Community posting lists read from each repository's raw README (public repositories, no token). Switch one off with enabled: false; url overrides the README location.",
+      "listsNote": "Community posting lists read from each repository's raw README (public repositories, no token). Each list runs when its level (internship or new grad) is one of preferences.roleTypes; an enabled flag written here wins either way (enabled: false switches one off, enabled: true keeps one on). url overrides the README location. docs/sources.md#coverage lists each one's roles and year.",
       "lists": {
-        "jobrightDataAnalysisInternship": { "enabled": true },
-        "jobrightDataAnalysisNewGrad": { "enabled": true },
-        "jobrightSoftwareEngineerInternship": { "enabled": true },
-        "jobrightSoftwareEngineerNewGrad": { "enabled": true },
-        "vanshInternships": { "enabled": true },
-        "vanshNewGrad": { "enabled": true },
-        "zapplyInternships": { "enabled": true },
-        "zapplyNewGrad": { "enabled": true },
-        "zapplyMlInternships": { "enabled": true },
-        "zapplyNewGradDataScience": { "enabled": true },
-        "zshahTechInternships": { "enabled": true }
+        "jobrightDataAnalysisInternship": {},
+        "jobrightDataAnalysisNewGrad": {},
+        "jobrightSoftwareEngineerInternship": {},
+        "jobrightSoftwareEngineerNewGrad": {},
+        "vanshInternships": {},
+        "vanshNewGrad": {},
+        "zapplyInternships": {},
+        "zapplyNewGrad": {},
+        "zapplyMlInternships": {},
+        "zapplyNewGradDataScience": {},
+        "zshahTechInternships": {}
       }
     },
     "hackerNewsHiring": {

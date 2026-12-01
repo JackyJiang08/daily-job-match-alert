@@ -144,6 +144,8 @@ zsh scripts/install-launchd.sh 18 0 # 每晚 18:00 运行（时间换成你自�
 
 问完 track 后，向导用每条 track 的名字和简历里出现的职位名生成建议的职位关键词（例如 track "Marketing" → `marketing`；已被所选方向覆盖的词不再列出），回车接受、也可以输入自己的列表或 none。track 和职位关键词是两回事：track 是每个岗位拿来打分的简历，职位关键词决定哪些岗位会被抓进来；一份简历可以对应多个方向，多份简历也可以投同一类职位。
 
+内置来源主要是技术、数据、产品类榜单（覆盖表见 [docs/sources.md 的 Coverage](docs/sources.md#coverage)）。所选方向不在其中时（例如 marketing、finance、sales），向导会打印一段说明：开启 Search Discovery 需要在 `private/search.json` 填 Brave 或 Tavily 的 key，再把 `sources.searchDiscovery.enabled` 设为 true；同时把这些方向排在 `sources.searchDiscovery.queries` 最前面。向导只提示、只写 queries，不替你打开开关。选了 sales 方向时，`prefilterExcludeTitleTerms` 去掉 "sales" 和 "account manager"，其它方向保持示例的列表。GitHub 榜单只启用岗位类型在 `preferences.roleTypes` 里的那些（new grad 榜单也服务 `entry_level`），`sources.githubLists.lists.<id>.enabled` 写了的以 config 为准；SimplifyJobs 两个榜单由向导按岗位类型写开关。
+
 接着问样信所在的文件夹（回车跳过）：其中的 .pdf / .docx / .md / .txt 按文件名取前 10 个，走 hub 上传样信的同一个函数导入，track 先不标；没有就之后在 Settings → Cover Letters 上传。然后检测 claude 与 codex CLI 的登录，问每晚运行时间。
 
 写出的内容：`config.json`（来自 `config.example.json`，带 `schedule { hour, minute }`）；`private/cover-letter/profile.json`（姓名、Email、电话）；playbook 通过 hub 替换 playbook 的同一个函数存为 `private/cover-letter/playbook.md` 并登记进 profile.json，所以 Cover Letters 页直接显示 Ready to Generate，自动写信可用。
@@ -154,7 +156,7 @@ zsh scripts/install-launchd.sh 18 0 # 每晚 18:00 运行（时间换成你自�
 
 向导从不覆盖文件：`config.json` 已存在时只打印 "config.json already exists, nothing changed" 后退出；`npm run setup -- --force-new --config other.json` 只在目标路径还不存在时写一份新的配置（这时不提供安装 LaunchAgent）；`private/` 下已存在的文件一律保留。答题中途输入结束（Ctrl-D）则什么都不写。
 
-`npm run doctor` 逐行检查 Node 版本、CLI 登录、`pdftotext`、`config.json` 是否合法（时区、毕业时间、所在州的格式）、每条 track 的简历文本、playbook、launchd 是否安装（未安装时给出的命令用 `schedule` 里的时间），以及 `timeZone` 是否与本机时区一致，每项一行 ✓ / ✗，失败时附一句怎么修；它不写任何文件。
+`npm run doctor` 逐行检查 Node 版本、CLI 登录、`pdftotext`、`config.json` 是否合法（时区、毕业时间、所在州的格式）、每条 track 的简历文本、playbook、launchd 是否安装（未安装时给出的命令用 `schedule` 里的时间），以及 `timeZone` 是否与本机时区一致；还有两项来源检查：已启用榜单的年份和 `graduationDate` 对不上（例如 2028 届还在用 New-Grad-2027）时给出要改的配置项，所选方向没有内置来源覆盖且 Search Discovery 没开时给出提示。每项一行 ✓ / ✗，失败时附一句怎么修；它不写任何文件。
 
 没装 LaunchAgent、也还没跑过一次时，侧栏和 Status 的 Next Run 显示 "Not Scheduled"（悬停或在 Status 上看安装命令），不会显示 overdue。
 

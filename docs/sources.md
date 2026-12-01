@@ -66,7 +66,8 @@ has its own switch under `sources` in config.json.
   [career-ops](https://github.com/santifer/career-ops). Basis: Your own local file. Status: Optional
   (`sources.careerOps`).
 
-Every source has its own `enabled` switch under `sources`, and every new list, feed, or board starts
+Every source has its own `enabled` switch under `sources` (a GitHub list without one follows
+`preferences.roleTypes`; see Coverage below), and every new list, feed, or board starts
 with a baseline: its first collection marks only the postings older than the lookback window (and
 any without a date) as already seen, while postings inside the window go through the normal flow at
 once; a posting that another source listed the same night is never swallowed by a baseline. So
@@ -141,6 +142,58 @@ run takes over. The Status page shows the incomplete run and the next check. Bot
 and Run Now run under `caffeinate -i`, so the Mac does not idle-sleep mid-run (closing the lid on
 battery still sleeps it). Postings from boards show their source as `Greenhouse · Example Corp` and
 so on.
+
+## Coverage
+
+The built-in lists are mostly technical. What each one carries (from its repository description and
+README sections, checked 2026-12-01), the level it lists, and the class year in its name:
+
+| Source | Roles | Level | Year |
+| --- | --- | --- | --- |
+| SimplifyJobs Internships | software, data, AI/ML, quant, product, hardware | intern | 2027 (URL) |
+| SimplifyJobs New Grad | software, data, AI/ML, quant, product, hardware | new grad | none |
+| Jobright Data Analysis (two lists) | data | intern, new grad | 2026 |
+| Jobright Software Engineer (two lists) | software | intern, new grad | 2026 |
+| vanshb03 Summer 2027 Internships | software, quant, product | intern | 2027 |
+| vanshb03 New Grad 2027 | software, quant, product | new grad | 2027 |
+| Zapply Internships 2027 | software, data, AI/ML, hardware, product, business | intern | 2027 |
+| Zapply New Grad Jobs | software, data, AI/ML, security, hardware, business | new grad | 2027 |
+| Zapply ML Internships 2027 | AI/ML, data | intern | 2027 |
+| Zapply New Grad Data Science 2027 | data, AI/ML, quant | new grad | 2027 |
+| zshah101 Tech Internships 2027 | software | intern | 2027 |
+| Hacker News, RemoteOK | software, data, AI/ML | every level | none |
+| ATS boards | whatever the companies above post | every level | none |
+| Search Discovery | the words in `queries` | every level | the year in `queries` |
+
+ATS boards are discovered from the links in these lists, so they lean to the same tech companies.
+Marketing, finance, sales and similar roles reach the pipeline mainly through Search Discovery.
+
+**Level.** A list runs only when its level is one of `preferences.roleTypes` (a new-grad list also
+serves `entry_level`), so an internship-only search never reads the new-grad lists. An `enabled`
+flag written under `sources.githubLists.lists.<id>` wins either way. The SimplifyJobs lists run only
+when `sources.simplifyInternships.enabled` / `sources.simplifyNewGrad.enabled` is true; `npm run
+setup` sets both from the role types you pick.
+
+**Setup and doctor.** When the roles you pick fall outside the table, `npm run setup` says so,
+explains how to turn on Search Discovery (a Brave or Tavily key in `private/search.json`, then
+`sources.searchDiscovery.enabled: true`), and puts those roles first in
+`sources.searchDiscovery.queries`; it never turns the search on for you. Picking sales also drops
+"sales" and "account manager" from `preferences.prefilterExcludeTitleTerms`. `npm run doctor` flags
+a role in `preferences.targetRoleFamilies` that no running source covers while Search Discovery is
+off, and a running list whose year does not fit `preferences.graduationDate`: a new-grad list for
+another class, or a summer internship after graduation (unless `preferences.plannedProgram` is set).
+
+**When the class year changes.** Each fall the lists for the next class appear (for example
+New-Grad-2028 and Summer2028-Internships). Then:
+
+-  Point `sources.simplifyInternships.url` at the new Simplify internship README.
+-  For a GitHub list, set `sources.githubLists.lists.<id>.url` to the new repository's raw README,
+   or switch the old one off with `"enabled": false`. The year shown above comes from the URL once
+   you override it. Updating the built-in list itself means editing `GITHUB_LISTS` in
+   `src/collectors/catalog.mjs` (name, repo, season).
+-  Update `preferences.graduationDate` and `preferences.cohortYear` if your own class changed, the
+   year in `preferences.prefilterExcludeOverrides`, and the year in each Search Discovery query.
+-  Run `npm run doctor`; "List seasons" turns ✓ once every running list fits your class.
 
 ## Not Integrated, and Why
 
