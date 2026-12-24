@@ -33,6 +33,7 @@ export const SIMPLIFY_LISTS = [
 ];
 
 export const HACKER_NEWS_SOURCE = 'Hacker News Who is Hiring';
+export const THE_JOBS_API_SOURCE = 'The Jobs API';
 export const REMOTEOK_SOURCE = 'RemoteOK';
 export const SEARCH_SOURCE_NAME = 'Search discovery';
 
@@ -85,6 +86,7 @@ export function builtinSources(config) {
     ...githubLists(config).map(list => ({ id: list.id, name: list.name, enabled: list.enabled, offReason: list.enabled ? null : list.offForRoleType ? 'role-type' : 'config' })),
     { id: 'hackerNewsHiring', name: HACKER_NEWS_SOURCE, enabled: sources.hackerNewsHiring?.enabled !== false },
     { id: 'remoteOk', name: REMOTEOK_SOURCE, enabled: sources.remoteOk?.enabled !== false },
+    ...(sources.theJobsApi?.enabled === true ? [{ id: 'theJobsApi', name: THE_JOBS_API_SOURCE, enabled: true }] : []),
     { id: 'searchDiscovery', name: SEARCH_SOURCE_NAME, enabled: sources.searchDiscovery?.enabled === true },
     { id: 'emailFiles', name: 'Email files', enabled: sources.emailFiles?.enabled === true },
     { id: 'himalaya', name: 'Himalaya job-alert mailbox', enabled: sources.himalaya?.enabled === true },

@@ -148,6 +148,7 @@
       "enabled": true,
       "note": "RemoteOK's public JSON feed; only remote postings open to the United States with an early-career title or tag are kept, and each card links back to the posting on remoteok.com as its terms ask."
     },
+    "theJobsApi": { "enabled": false, "mode": "sample" },
     "searchDiscovery": {
       "enabled": false,
       "provider": "brave",

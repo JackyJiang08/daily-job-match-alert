@@ -65,6 +65,7 @@ kinds of role, and several resumes can aim at the same kind.
   (v2 rules).
 -  `private/cover-letter/profile.json`: Name, phone, email, signature and the company short-name
   table (Settings > Cover Letters).
+-  `sources.theJobsApi`: [US jobs sample or account](sources.md#the-jobs-api). Off by default.
 -  `sources.searchDiscovery.queries`: The web-search query pool (off by default). Setup puts the
   roles no built-in list covers (marketing, finance, sales and the like) first and prints how to
   turn the search on; it never turns it on itself.

@@ -12,7 +12,8 @@ import { collectCareerOps } from './collectors/career-ops.mjs';
 import { collectGithubList } from './collectors/github-lists.mjs';
 import { collectHackerNewsHiring } from './collectors/hn-hiring.mjs';
 import { collectRemoteOk } from './collectors/remoteok.mjs';
-import { HACKER_NEWS_SOURCE, REMOTEOK_SOURCE, githubLists } from './collectors/catalog.mjs';
+import { collectTheJobsApi } from './collectors/thejobsapi.mjs';
+import { HACKER_NEWS_SOURCE, REMOTEOK_SOURCE, THE_JOBS_API_SOURCE, githubLists } from './collectors/catalog.mjs';
 import { GREENHOUSE_API_HOST, applyConfigBoards, applySeedBoards, causeTallyText, collectAtsBoards, createRunClock, discoverBoards, readRegistry, repointGreenhouseEuBoards, readSnapshots, registerBoards, registryPath, snapshotPath, undoOutageFailures, withinWindow, writeRegistry, writeSnapshots } from './collectors/ats-boards.mjs';
 import { SEARCH_DISCOVERY_SOURCE, SEARCH_PROVIDERS, SEARCH_SOURCE_KIND, collectSearchDiscovery, readSearchKey, searchSettings, searchUsagePath } from './collectors/search-discovery.mjs';
 import { enrichJob, enrichmentWarningMessage } from './enrich.mjs';
@@ -185,6 +186,7 @@ export async function collectEnabledSources(config, cutoff, options = {}) {
     githubList: collectGithubList,
     hackerNewsHiring: collectHackerNewsHiring,
     remoteOk: collectRemoteOk,
+    theJobsApi: collectTheJobsApi,
     searchDiscovery: collectSearchDiscovery,
     ...options.collectors,
   };
@@ -212,6 +214,10 @@ export async function collectEnabledSources(config, cutoff, options = {}) {
   if (config.sources.remoteOk?.enabled !== false) sources.push({
     name: REMOTEOK_SOURCE, baseline: true,
     collect: () => collectors.remoteOk({ warnings, userAgent }),
+  });
+  if (config.sources.theJobsApi?.enabled === true) sources.push({
+    name: THE_JOBS_API_SOURCE, baseline: true,
+    collect: () => collectors.theJobsApi({ config, userAgent, readKey: options.readSearchKey }),
   });
   // Search discovery runs only with a key in private/search.json; without one it records an info line
   // and stays out of the source list (no stat row, no baseline taken). ATS boards its results point at
