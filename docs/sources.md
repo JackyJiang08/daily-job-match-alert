@@ -33,6 +33,8 @@ has its own switch under `sources` in config.json.
   Basis: RemoteOK's published feed and its terms (user agent, follow link back to the posting,
   RemoteOK named as the source); `robots.txt` allows `/` with a one-second crawl delay. Status:
   Enabled by default (`sources.remoteOk`).
+-  **The [Jobs API](https://thejobsapi.com/)**: Optional US internship, new-grad and entry-level
+  postings. Off by default. [Try the sample or connect your account](#the-jobs-api).
 -  **Greenhouse boards**: How it is read: `GET
   boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true` (full content, `updated_at`, ETag
   honoured). Basis: Greenhouse's documented public Job Board API; no authentication. Status:
@@ -143,6 +145,23 @@ run takes over. The Status page shows the incomplete run and the next check. Bot
 and Run Now run under `caffeinate -i`, so the Mac does not idle-sleep mid-run (closing the lid on
 battery still sleeps it). Postings from boards show their source as `Greenhouse · Example Corp` and
 so on.
+
+## The Jobs API
+
+**Try with free sample jobs.** Add `"theJobsApi": { "enabled": true, "mode": "sample" }` under
+`sources` in `config.json`. The nightly run reads up to five pages of the [shared 500 US
+jobs](https://api.thejobsapi.com/v1/demo/jobs?limit=3), refreshed at midnight UTC. This uses no
+login, API key or account allowance. Some days no sample titles match your role and date filters.
+
+**Connect your account.** Change `mode` to `"account"` and add a `thejobsapi` property with your
+[API key](https://thejobsapi.com/docs/authentication) as its value in the gitignored
+`private/search.json`. Keep any other keys in that file. Full search has a
+[free 14-day trial](https://thejobsapi.com/pricing), then requires a subscription.
+
+Account mode sends a fixed US title search for jobs first seen in the last 24 hours. Each run uses
+up to two requests of 25 records each. Both requests and returned records count against the plan.
+Only account mode sends the key in the authorization header. Both modes check the titles locally,
+use the posting date for freshness, and leave failures as warnings without retrying that run.
 
 ## Coverage
 
